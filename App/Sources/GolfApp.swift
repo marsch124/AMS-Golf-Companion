@@ -1,0 +1,128 @@
+import SwiftUI
+import GolfCore
+
+@main
+struct GolfApp: App {
+    @StateObject private var store = Store()
+    @StateObject private var nav = Nav()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(store).environmentObject(nav)
+                .modifier(TestLook())
+                #if os(macOS)
+                .frame(minWidth: 420, minHeight: 560)
+                #endif
+        }
+        #if os(macOS)
+        .defaultSize(width: 980, height: 760)
+        #endif
+    }
+}
+
+/// `-look dark` / `-look light` force the look for pictures (simulators turn dark by themselves after sunset).
+private struct TestLook: ViewModifier {
+    private static let forced: ColorScheme? = {
+        let v = LaunchArg.value("-look")
+        return v == "dark" ? .dark : v == "light" ? .light : nil
+    }()
+    func body(content: Content) -> some View { content.preferredColorScheme(TestLook.forced) }
+}
+
+/// `-sheet start|handicap|editor|note|edit` opens that sheet on the page shown (pictures).
+enum PictureArgs {
+    static let sheet: String? = LaunchArg.value("-sheet")
+}
+
+/// The value of a launch argument, written `-open hole` (simulators) or `-open:hole` (the Mac).
+/// On the Mac a bare word after an argument is taken for a file to open, and the app then shows no window
+/// at all — so Mac pictures use the joined form.
+enum LaunchArg {
+    static func value(_ name: String) -> String? {
+        let a = ProcessInfo.processInfo.arguments
+        if let joined = a.first(where: { $0.hasPrefix(name + ":") }) { return String(joined.dropFirst(name.count + 1)) }
+        guard let i = a.firstIndex(of: name), i + 1 < a.count else { return nil }
+        return a[i + 1]
+    }
+}
+
+/// Every page behind the first one.
+enum Route: Hashable {
+    case hole(String), card(String), round(String)
+    case courses, course(String)
+    case settings, guide, whatsNew, copies
+}
+
+/// Where the app is: the pages on top of the first screen.
+@MainActor
+final class Nav: ObservableObject {
+    @Published var path: [Route] = []
+    func open(_ r: Route) { path.append(r) }
+    /// Replaces the page on top (the hole screen becomes "Your round" when the round is finished).
+    func replaceTop(with r: Route) {
+        if !path.isEmpty { path.removeLast() }
+        path.append(r)
+    }
+    func back() { if !path.isEmpty { path.removeLast() } }
+    func home() { path = [] }
+}
+
+struct RootView: View {
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var nav: Nav
+    @Environment(\.scenePhase) private var phase
+    @State private var opened = false
+
+    var body: some View {
+        NavigationStack(path: $nav.path) {
+            HomeScreen()
+                .navigationDestination(for: Route.self) { route in
+                    switch route {
+                    case .hole(let id): HoleScreen(roundID: id)
+                    case .card(let id): CardScreen(roundID: id)
+                    case .round(let id): RoundScreen(roundID: id)
+                    case .courses: CoursesScreen()
+                    case .course(let id): CourseScreen(courseID: id)
+                    case .settings: SettingsScreen()
+                    case .guide: GuideView()
+                    case .whatsNew: WhatsNewView()
+                    case .copies: SafetyCopiesScreen()
+                    }
+                }
+        }
+        .tint(Theme.play)
+        .onAppear { store.firstScreenShown(); openForPictures() }
+        .onChange(of: phase) { _, new in
+            if new == .active { store.cameToFront() }
+            else {
+                store.flush()
+                if new == .background { store.wentToBack() }
+            }
+        }
+    }
+
+    /// `-open hole|card|round|old|courses|course|settings|guide|whatsnew|copies`: opens on that page (pictures and screen tests).
+    private func openForPictures() {
+        guard !opened else { return }
+        opened = true
+        guard store.isTestRun, let page = LaunchArg.value("-open") else { return }
+        let rounds = store.data.liveRounds
+        let playing = store.roundInProgress?.id
+        let finished = rounds.first { !$0.inProgress && !$0.isTotalsOnly }?.id
+        switch page {
+        case "hole": if let playing { nav.path = [.hole(playing)] }
+        case "card": if let id = playing ?? finished { nav.path = [.card(id)] }
+        case "round": if let finished { nav.path = [.round(finished)] }
+        case "round18": if let id = rounds.first(where: { !$0.inProgress && $0.holes.count == 18 })?.id { nav.path = [.round(id)] }
+        case "old": if let id = rounds.first(where: \.isTotalsOnly)?.id { nav.path = [.round(id)] }
+        case "courses": nav.path = [.courses]
+        case "course": if let c = store.data.liveCourses.first { nav.path = [.courses, .course(c.id)] }
+        case "settings": nav.path = [.settings]
+        case "guide": nav.path = [.settings, .guide]
+        case "whatsnew": nav.path = [.settings, .whatsNew]
+        case "copies": nav.path = [.settings, .copies]
+        default: break
+        }
+    }
+}

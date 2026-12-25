@@ -1,0 +1,13 @@
+*.xcodeproj/
+build/
+.build/
+Core/.build/
+DerivedData/
+.DS_Store
+xcuserdata/
+build-*/
+# His real courses and rounds never come here: the "Bring in" file lives outside this repository.
+Bring in*.json
+Brought in*.json
+golf.json
+golf-local.json

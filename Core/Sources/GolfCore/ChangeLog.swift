@@ -1,0 +1,37 @@
+import Foundation
+
+// "What's new": every version, newest first. All words are plain English.
+
+public struct ChangeEntry: Sendable, Equatable, Identifiable {
+    public let version: String
+    public let date: String
+    public let new: [String]
+    public let changed: [String]
+    public let fixed: [String]
+    public var id: String { version }
+}
+
+public enum ChangeLog {
+    public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.1", date: "26 Dec 2026", new: [
+            "The first version. AMS Golf Companion is your scorecard on the iPhone while you play, and a place to look at your rounds afterwards on the iPad and the Mac.",
+            "Start a round: pick the course, the tee, and 9 or 18 holes. On an 18-hole course you choose holes 1–9 or 10–18 for a nine.",
+            "The hole screen: the hole with its par, index and length, and how many strokes you get on it. A big strokes number that starts at par, with a large minus and plus.",
+            "Stableford points beside the strokes, worked out at once from your handicap.",
+            "Putts with minus and plus; they start at 2.",
+            "Fairway: Left, Hit or Right — asked on every hole except a par 3.",
+            "\"Next hole\" saves the hole and moves on. On the last hole it reads \"Finish round\".",
+            "A round you are in the middle of is kept when you close the app, also without internet. Home then shows \"Go on with your round\".",
+            "The card: every hole in one list with par, strokes, points and putts, and the totals. Tap a hole to change it.",
+            "Your round: strokes, points, how many points better or worse than your handicap, putts, and fairways hit.",
+            "Your handicap: you type it from Min Golf, with the day you read it. Earlier values are kept. The app never works out a handicap of its own.",
+            "After 30 days the app asks you to look in Min Golf again.",
+            "Without a handicap you get no strokes: your strokes count against par only, and the screen says why.",
+            "Courses: every course with its tees, course rating, slope and all holes. Add a course by typing it, or change one.",
+            "Your earlier courses and rounds come in once from a file in the app's iCloud folder. Those older rounds have their totals only, no holes.",
+            "Your data is kept in iCloud and shows on your iPhone, iPad and Mac. A safety copy is made every day you use the app.",
+            "Settings has How it works, with Signs in this app, and What's new.",
+        ], changed: [], fixed: []),
+    ]
+    public static var newest: ChangeEntry { entries[0] }
+}

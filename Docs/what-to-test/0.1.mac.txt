@@ -1,0 +1,12 @@
+AMS Golf Companion 0.1 — Mac
+
+THE FIRST VERSION. On the Mac you look at your rounds after playing; everything the iPhone can do works here too.
+
+1. Open the app. Your 3 courses and your 7 rounds of 2026 are there (they come through iCloud).
+2. Click a round: Your round shows strokes, points and "N better / worse than your handicap".
+   A round you played with the app shows its card beside it; click a hole to change it (Cancel and Save, Escape cancels).
+3. Settings → Type your handicap: pick today's value from Min Golf. Save.
+4. Courses: your three courses with every hole. "Change this course" opens the editor; Escape cancels.
+5. Play a few holes on the iPhone, then look here: the round appears by itself within a minute.
+
+If TestFlight shows an empty dark tile for the new app, close TestFlight and open it again.

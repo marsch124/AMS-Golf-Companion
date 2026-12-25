@@ -1,0 +1,200 @@
+import SwiftUI
+import GolfCore
+
+/// The first screen (green): start a round or go on with the one in progress, your handicap, and every round.
+struct HomeScreen: View {
+    @EnvironmentObject private var store: Store
+    @EnvironmentObject private var nav: Nav
+    @Environment(\.colorScheme) private var scheme
+    @State private var starting = false
+    @State private var typingHandicap = false
+
+    var body: some View {
+        Page {
+            notices
+            if let playing = store.roundInProgress { goOn(playing) } else { start }
+            handicapRow
+            HStack(spacing: Theme.gap) {
+                Button { nav.open(.courses) } label: { Label("Courses", systemImage: "map.fill") }
+                    .buttonStyle(TintButtonStyle(colour: Theme.courses, height: 48)).accessibilityIdentifier("home-courses")
+                Button { nav.open(.settings) } label: { Label("Settings", systemImage: "gearshape.fill") }
+                    .buttonStyle(TintButtonStyle(colour: Theme.storage, height: 48)).accessibilityIdentifier("home-settings")
+            }
+            rounds
+        }
+        .navigationTitle("AMS Golf Companion")
+        .inlineTitle()
+        .screenID("home-screen")
+        .sheet(isPresented: $starting) { StartRoundSheet() }
+        .sheet(isPresented: $typingHandicap) { HandicapSheet() }
+        .onAppear {
+            guard store.isTestRun else { return }
+            if PictureArgs.sheet == "start" { starting = true }
+            if PictureArgs.sheet == "handicap" { typingHandicap = true }
+        }
+    }
+
+    // MARK: Lines about saving
+
+    @ViewBuilder private var notices: some View {
+        if let problem = store.localProblem { NoticeCard(text: problem, alarm: true, id: "notice-local") }
+        if let notice = store.storageNotice { NoticeCard(text: notice, alarm: store.fileState == .damaged) }
+        if let problem = store.saveProblem {
+            NoticeCard(text: "Not saved to iCloud: \(problem) It is kept on this \(Device.word) and tried again.", alarm: true, id: "notice-save")
+        }
+        if store.fileState == .looking, store.storageNotice != nil {
+            Button("Nothing from before — start now") { store.startWithoutWaiting() }
+                .buttonStyle(TintButtonStyle(colour: Theme.storage)).accessibilityIdentifier("home-start-without-waiting")
+        }
+        if store.fileState == .damaged {
+            Button("Go on with what this \(Device.word) holds") { store.keepThisDevice() }
+                .buttonStyle(TintButtonStyle(colour: Theme.storage)).accessibilityIdentifier("home-keep-this-device")
+        }
+        if ProcessInfo.processInfo.isiOSAppOnMac {
+            NoticeCard(text: "This is the iPhone edition running on your Mac. In TestFlight, pick the Mac edition for the full window.", id: "notice-edition")
+        }
+        if let note = store.broughtInNote {
+            Card(wash: Theme.storage) {
+                HStack(alignment: .top, spacing: 8) {
+                    IconBadge(symbol: "tray.and.arrow.down.fill", colour: Theme.storage, size: 30)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(note).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        Button("Close") { store.closeBroughtInNote() }
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.storage, scheme))
+                            .buttonStyle(.plain).accessibilityIdentifier("home-brought-in-close")
+                    }
+                }
+            }
+            .screenID("home-brought-in")
+        }
+    }
+
+    // MARK: Start, or go on
+
+    private var playable: [Course] { store.data.liveCourses.filter(\.canBePlayed) }
+
+    @ViewBuilder private var start: some View {
+        Card(wash: Theme.play) {
+            VStack(alignment: .leading, spacing: Theme.gap) {
+                HStack(spacing: 8) {
+                    IconBadge(symbol: "figure.golf", colour: Theme.play, size: 40)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Ready to play").font(.headline)
+                        Text(playable.isEmpty ? "Add a course first, with the par of every hole." : "Pick the course, the tee, and 9 or 18 holes.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                if playable.isEmpty {
+                    Button { nav.open(.courses) } label: { Label("Add a course", systemImage: "plus") }
+                        .buttonStyle(MainButtonStyle(colour: Theme.courses)).accessibilityIdentifier("home-add-course")
+                } else {
+                    Button { starting = true } label: { Label("Start a round", systemImage: "flag.fill") }
+                        .buttonStyle(MainButtonStyle(colour: Theme.play)).accessibilityIdentifier("home-start")
+                        .disabled(store.needsUpdate)
+                }
+            }
+        }
+    }
+
+    private func goOn(_ r: Round) -> some View {
+        Card(wash: Theme.play) {
+            VStack(alignment: .leading, spacing: Theme.gap) {
+                HStack(spacing: 8) {
+                    IconBadge(symbol: "figure.golf", colour: Theme.play, size: 40)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Round in progress").font(.headline)
+                        Text("\(r.courseName) · \(r.teeName) · \(count(r.holesPlanned, "hole"))").font(.subheadline).foregroundStyle(.secondary)
+                        Text(r.runningLine ?? "No hole played yet.").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                Button { nav.open(.hole(r.id)) } label: {
+                    Label(r.nextHole.map { "Go on with your round — hole \($0.number)" } ?? "Go on with your round", systemImage: "flag.fill")
+                }
+                .buttonStyle(MainButtonStyle(colour: Theme.play)).accessibilityIdentifier("home-go-on")
+            }
+        }
+        .screenID("home-in-progress")
+    }
+
+    // MARK: Handicap
+
+    private var handicapRow: some View {
+        Button { typingHandicap = true } label: {
+            Card {
+                HStack(spacing: 8) {
+                    IconBadge(symbol: "person.text.rectangle.fill", colour: Theme.handicap, size: 40)
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let h = store.handicapNow {
+                            Text("Handicap \(h.index.formatted(.number.precision(.fractionLength(1))))").font(.headline).foregroundStyle(.primary)
+                            Text("From Min Golf, read \(niceDay(h.day))").font(.subheadline).foregroundStyle(.secondary)
+                            if HandicapAge.isStale(readOn: h.day) {
+                                Text("More than \(HandicapAge.staleAfterDays) days ago — look in Min Golf and type today's.")
+                                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.handicap, scheme))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("home-handicap-stale")
+                            }
+                        } else {
+                            Text("No handicap yet").font(.headline).foregroundStyle(.primary)
+                            Text("Type it from Min Golf. Without it you get no strokes.").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    Text(store.handicapNow == nil ? "Type it" : "Change").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.handicap, scheme))
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home-handicap")
+    }
+
+    // MARK: Rounds
+
+    @ViewBuilder private var rounds: some View {
+        let all = store.data.liveRounds
+        PartHeading(text: all.isEmpty ? "Rounds" : "Rounds (\(all.count))", colour: Theme.round).padding(.top, 4).padding(.leading, 4)
+        if all.isEmpty {
+            Card { Text("No rounds yet. Your first one shows here.").font(.subheadline).foregroundStyle(.secondary) }
+                .accessibilityIdentifier("home-no-rounds")
+        }
+        ForEach(all) { r in
+            Button { nav.open(r.inProgress ? .hole(r.id) : .round(r.id)) } label: { RoundRow(round: r) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home-round-\(r.id)")
+        }
+    }
+}
+
+/// One round in the list: the day, the course, strokes and points, and how it stands against the handicap.
+struct RoundRow: View {
+    let round: Round
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        Card {
+            HStack(spacing: 8) {
+                IconBadge(symbol: round.isTotalsOnly ? "tray.and.arrow.down.fill" : "chart.bar.fill", colour: round.isTotalsOnly ? Theme.storage : Theme.round, size: 34)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(round.courseName.isEmpty ? "Round" : round.courseName).font(.headline).foregroundStyle(.primary).lineLimit(1)
+                    Text("\(niceDay(round.day)) · \(round.teeName.isEmpty ? "" : round.teeName + " · ")\(count(round.holesPlayed, "hole"))")
+                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    if round.inProgress {
+                        Text("In progress").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.play, scheme))
+                    } else if let d = round.againstHandicap {
+                        Text(Verdict.line(d)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.round, scheme))
+                    }
+                }
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("\(round.strokes) strokes").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    if let p = round.points {
+                        HStack(spacing: 3) {
+                            Image(systemName: "star.fill").font(.caption).foregroundStyle(Theme.points)
+                            Text(count(p, "point")).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

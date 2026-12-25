@@ -1,0 +1,27 @@
+AMS Golf Companion 0.1 — iPhone and iPad
+
+THE FIRST VERSION. Your scorecard on the iPhone while you play; your rounds afterwards on iPad and Mac.
+
+First, once:
+1. Open the app. Your 3 courses and your 7 rounds of 2026 are there (the old rounds show their totals, no holes).
+2. Tap the Handicap row. It shows the value from your notes with its day. Look in Min Golf and pick today's
+   value on the wheels. Save.
+
+A round (try it at home, then remove it):
+3. Start a round: pick course, tee, and "Holes 1–9". The plum line says how many strokes you get. Start round.
+4. The hole screen: plus and minus change the strokes; the gold star shows your points for the hole at once.
+5. Putts: minus and plus. Fairway: Left, Hit or Right (a par 3 does not ask).
+6. Next hole saves the hole. Play two or three holes.
+7. Close the app completely and open it again: "Go on with your round" is on the first screen, nothing is lost.
+8. Card (top right): every hole in one list. Tap a hole to change it — Cancel and Save.
+9. Play to the last hole: the button reads "Finish round". Your round shows strokes, points, putts, fairways hit
+   and "N better / worse than your handicap".
+10. Remove the trial round: Your round → Remove this round.
+
+Also look at:
+- Courses: your three courses with every hole (par, index, metres). Add a course works by typing.
+- Settings: How it works (with Signs in this app), What's new, Safety copies.
+- iPad: Your round shows the card beside it.
+- Under the icon the app reads "Golf Companion": the whole name is too long there and would lose its spaces.
+
+Not in this version: Garmin, adding a course from the internet or a photo.
