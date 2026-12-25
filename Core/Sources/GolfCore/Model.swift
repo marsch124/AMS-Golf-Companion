@@ -48,6 +48,8 @@ public enum Fairway: String, CaseIterable, Identifiable, Sendable {
 
 /// One tee of a course ("Yellow"), with what the club's slope table says for men.
 public struct Tee: Codable, Equatable, Identifiable, Sendable {
+    /// A course rating below this can only be the rating of nine holes (18-hole ratings start well above it).
+    public static let lowestEighteenRating = 50.0
     public var id: String
     public var name: String
     /// Par for 18 holes from this tee (a 9-hole course: played twice). nil = the sum of the holes' pars.
@@ -302,6 +304,9 @@ public struct Round: Record, Sendable {
     public static func combined(_ winner: Round, _ other: Round) -> Round {
         guard !winner.isRemoved, !other.isRemoved else { return winner }
         var out = winner
+        // Finished on one device stays finished: a device that still shows the round as in progress must not
+        // open it again with its next save. (The earlier of two finishes is kept.)
+        if !out.isTotalsOnly, let theirs = other.finishedAt { out.finishedAt = min(out.finishedAt ?? theirs, theirs) }
         for i in out.holes.indices {
             guard let theirs = other.hole(out.holes[i].number), let when = theirs.at else { continue }
             let mine = out.holes[i].at ?? .distantPast
@@ -398,7 +403,9 @@ public struct GolfData: Codable, Equatable, Sendable {
     public func course(_ id: String) -> Course? { courses.first { $0.id == id && !$0.isRemoved } }
     public func round(_ id: String) -> Round? { rounds.first { $0.id == id && !$0.isRemoved } }
     /// The handicap in force on a day: the newest value read on or before it. nil = none typed.
-    public func handicap(on day: String = Day.today) -> HandicapEntry? { liveHandicaps.first { $0.day <= day } }
+    /// When the first value was only read after that day, that first value counts: a round played before any
+    /// handicap was typed is still measured against the earliest one known.
+    public func handicap(on day: String = Day.today) -> HandicapEntry? { liveHandicaps.first { $0.day <= day } ?? liveHandicaps.last }
     /// The round being played now (the newest, should there ever be two).
     public var roundInProgress: Round? { liveRounds.first(where: \.inProgress) }
 

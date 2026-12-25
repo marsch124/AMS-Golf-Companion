@@ -237,3 +237,14 @@ enum AppVersion {
         return "\(i?["CFBundleShortVersionString"] as? String ?? "?") (\(i?["CFBundleVersion"] as? String ?? "?"))"
     }
 }
+
+/// Ends typing in the field that has the cursor, so a number still being typed is handed over before a save.
+enum Keyboard {
+    @MainActor static func endEditing() {
+        #if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #else
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        #endif
+    }
+}

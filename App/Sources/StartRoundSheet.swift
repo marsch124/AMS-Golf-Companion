@@ -69,7 +69,7 @@ struct StartRoundSheet: View {
                     IconBadge(symbol: "person.text.rectangle.fill", colour: Theme.handicap, size: 34)
                     VStack(alignment: .leading, spacing: 0) {
                         if let strokes = playing.strokes, let h {
-                            Text("You get \(count(strokes, "stroke"))").font(.headline)
+                            Text(strokes > 0 ? "You get \(count(strokes, "stroke"))" : "You get no strokes").font(.headline)
                             Text("Handicap \(h.index.formatted(.number.precision(.fractionLength(1)))) on these \(count(part.numbers.count, "hole"))")
                                 .font(.subheadline).foregroundStyle(.secondary)
                         } else if let why = playing.why {

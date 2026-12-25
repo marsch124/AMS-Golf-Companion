@@ -105,7 +105,8 @@ struct CourseEditor: View {
                 }
                 Button { add() } label: { Label("Add a tee", systemImage: "plus") }
                     .buttonStyle(TintButtonStyle(colour: Theme.courses)).accessibilityIdentifier("editor-tee-add")
-                Text("Course rating and slope are on the club's slope table, for men or ladies. Without them the tee gives no strokes.")
+                Text("Course rating and slope are on the club's slope table, for men or ladies. Without them the tee gives no strokes."
+                     + (course.holeCount == 9 ? " On a 9-hole course type the rating as the table gives it: for the nine (about 27 to 40) or for two rounds (about 55 to 80)." : ""))
                     .font(.footnote).foregroundStyle(.secondary).padding(.leading, 4).fixedSize(horizontal: false, vertical: true)
 
                 PartHeading(text: "Holes", colour: Theme.courses).padding(.top, 4).padding(.leading, 4)
@@ -158,7 +159,7 @@ struct CourseEditor: View {
                 .background(Theme.cardBack, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
 
                 if let hint { NoticeLine(text: hint) }
-                Button { save() } label: { Label("Save course", systemImage: "square.and.arrow.down.fill") }
+                Button { save() } label: { Label("Save course", systemImage: "map.fill") }
                     .buttonStyle(MainButtonStyle(colour: Theme.courses)).accessibilityIdentifier("editor-save-bottom")
             }
             .navigationTitle(isNew ? "Add a course" : "Change course")
@@ -205,7 +206,13 @@ struct CourseEditor: View {
         if teeID == id { teeID = course.tees.first?.id ?? "" }
     }
 
+    /// A number field hands its value over only when it is left: leave it first, then save.
     private func save() {
+        Keyboard.endEditing()
+        DispatchQueue.main.async { commit() }
+    }
+
+    private func commit() {
         let c = result
         guard !c.name.isEmpty else { problem = "Give the course a name first."; return }
         if let t = c.tees.first(where: { ($0.courseRating != nil) != ($0.slope != nil) }) {

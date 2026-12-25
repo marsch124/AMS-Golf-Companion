@@ -56,8 +56,10 @@ public enum Guide {
         ]),
         Part(id: "card", title: "The card", symbol: "list.number", hex: Hex.card, lines: [
             "Every hole in one list: par, strokes, points and putts.",
-            "The last rows are the totals.",
+            "The last rows are the totals; while you play they count the holes played so far.",
             "Tap a hole to change it.",
+            "Opening the card saves the hole you were typing.",
+            "A round started by mistake is removed here with \"Remove this round\".",
         ]),
         Part(id: "round", title: "Your round", symbol: "chart.bar.fill", hex: Hex.round, lines: [
             "Strokes and points of the round, with putts and fairways hit.",
@@ -70,17 +72,20 @@ public enum Guide {
             "\"Add a course\" lets you type a new one from its scorecard.",
             "A course can be played once every hole has its par.",
             "Strokes are given only when the tee has a rating and every hole has its own index.",
+            "A 9-hole course takes the rating of its nine or of two rounds, as the club's table gives it.",
         ]),
         Part(id: "handicap", title: "Your handicap", symbol: "person.text.rectangle.fill", hex: Hex.handicap, lines: [
             "You type your handicap from Min Golf in Settings, with the day you read it.",
             "A round uses the handicap that was in force on its day.",
             "After 30 days the app asks you to look in Min Golf again.",
             "Without a handicap you get no strokes, and your strokes count against par only.",
+            "Typed during a round, it gives that round its strokes at once.",
         ]),
         Part(id: "data", title: "Your data", symbol: "icloud.fill", hex: Hex.storage, lines: [
             "Everything is kept in iCloud and shows on your iPhone, iPad and Mac.",
             "Every hole is saved on the iPhone at once, also without internet.",
             "A safety copy is made each day you use the app; Settings can put one back.",
+            "The app's folder shows in iCloud Drive and in Files as AMS Golf Companion.",
         ]),
     ]
 

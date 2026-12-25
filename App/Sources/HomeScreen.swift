@@ -8,6 +8,7 @@ struct HomeScreen: View {
     @Environment(\.colorScheme) private var scheme
     @State private var starting = false
     @State private var typingHandicap = false
+    @State private var addingCourse = false
 
     var body: some View {
         Page {
@@ -27,6 +28,7 @@ struct HomeScreen: View {
         .screenID("home-screen")
         .sheet(isPresented: $starting) { StartRoundSheet() }
         .sheet(isPresented: $typingHandicap) { HandicapSheet() }
+        .sheet(isPresented: $addingCourse) { CourseEditor(course: Course(holeCount: 18)) }
         .onAppear {
             guard store.isTestRun else { return }
             if PictureArgs.sheet == "start" { starting = true }
@@ -85,7 +87,7 @@ struct HomeScreen: View {
                     }
                 }
                 if playable.isEmpty {
-                    Button { nav.open(.courses) } label: { Label("Add a course", systemImage: "plus") }
+                    Button { addingCourse = true } label: { Label("Add a course", systemImage: "plus") }
                         .buttonStyle(MainButtonStyle(colour: Theme.courses)).accessibilityIdentifier("home-add-course")
                 } else {
                     Button { starting = true } label: { Label("Start a round", systemImage: "flag.fill") }
@@ -168,13 +170,17 @@ struct HomeScreen: View {
 struct RoundRow: View {
     let round: Round
     @Environment(\.colorScheme) private var scheme
+    /// A round in progress says how far it is ("4 of 9 holes"), so it never reads as a shorter round.
+    private var holesLine: String {
+        round.inProgress ? "\(round.holesPlayed) of \(count(round.holes.count, "hole"))" : count(round.holesPlayed, "hole")
+    }
     var body: some View {
         Card {
             HStack(spacing: 8) {
                 IconBadge(symbol: round.isTotalsOnly ? "tray.and.arrow.down.fill" : "chart.bar.fill", colour: round.isTotalsOnly ? Theme.storage : Theme.round, size: 34)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(round.courseName.isEmpty ? "Round" : round.courseName).font(.headline).foregroundStyle(.primary).lineLimit(1)
-                    Text("\(niceDay(round.day)) · \(round.teeName.isEmpty ? "" : round.teeName + " · ")\(count(round.holesPlayed, "hole"))")
+                    Text("\(niceDay(round.day)) · \(round.teeName.isEmpty ? "" : round.teeName + " · ")\(holesLine)")
                         .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     if round.inProgress {
                         Text("In progress").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.play, scheme))

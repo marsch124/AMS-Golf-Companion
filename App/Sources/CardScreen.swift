@@ -45,7 +45,9 @@ struct CardTable: View {
         let strokes = played.reduce(0) { $0 + ($1.strokes ?? 0) }
         let points = played.reduce(0) { $0 + ($1.points ?? 0) }
         let putts = played.reduce(0) { $0 + ($1.putts ?? 0) }
-        return row([name, "\(holes.reduce(0) { $0 + $1.par })", played.isEmpty ? "–" : "\(strokes)",
+        // Like beside like: while some holes are still open, the par is the par of the holes played so far.
+        let counted = played.isEmpty || played.count == holes.count ? holes : played
+        return row([name, "\(counted.reduce(0) { $0 + $1.par })", played.isEmpty ? "–" : "\(strokes)",
                     played.isEmpty || !round.givesStrokes ? "–" : "\(points)", played.isEmpty ? "–" : "\(putts)"], bold: true)
             .background(Theme.wash(Theme.card, scheme))
     }
@@ -82,6 +84,7 @@ struct CardScreen: View {
     @Environment(\.colorScheme) private var scheme
     @State private var editing: RoundHole?
     @State private var confirmFinish = false
+    @State private var confirmRemove = false
     @State private var opened = false
 
     var body: some View {
@@ -94,7 +97,7 @@ struct CardScreen: View {
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(round.courseName).font(.headline)
                                 Text("\(niceDay(round.day)) · \(round.teeName) · \(count(round.holes.count, "hole"))").font(.subheadline).foregroundStyle(.secondary)
-                                Text(round.playingHandicap.map { "You get \(count($0, "stroke")) on this round" } ?? "No strokes on this round")
+                                Text(round.playingHandicap.map { $0 > 0 ? "You get \(count($0, "stroke")) on this round" : "You get no strokes on this round" } ?? "No strokes on this round")
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
@@ -103,14 +106,20 @@ struct CardScreen: View {
                         .padding(.leading, 4).accessibilityIdentifier("card-hint")
                     CardTable(round: round) { editing = $0 }
                     if round.inProgress {
-                        Button { nav.back() } label: {
-                            Label(round.nextHole.map { "Go on with hole \($0.number)" } ?? "Back to the hole", systemImage: "flag.fill")
+                        // Back to the hole screen, which stays on its hole: the button names that hole.
+                        Button { nav.path = [.hole(roundID)] } label: {
+                            Label((holeInPlay(round) ?? round.nextHole?.number).map { "Go on with hole \($0)" } ?? "Back to the hole", systemImage: "flag.fill")
                         }
                         .buttonStyle(MainButtonStyle(colour: Theme.play)).accessibilityIdentifier("card-go-on")
                         if round.holesPlayed > 0 {
                             Button { confirmFinish = true } label: { Label("Finish the round now", systemImage: "flag.checkered") }
                                 .buttonStyle(TintButtonStyle(colour: Theme.card)).accessibilityIdentifier("card-finish")
                         }
+                        // A round started by mistake (wrong course or tee) can be taken away again.
+                        Button { confirmRemove = true } label: { Label("Remove this round", systemImage: "trash") }
+                            .buttonStyle(TintButtonStyle(colour: Theme.storage, height: 40))
+                            .padding(.top, 6)
+                            .accessibilityIdentifier("card-remove")
                     }
                 }
                 .confirmationDialog(finishQuestion(round), isPresented: $confirmFinish, titleVisibility: .visible) {
@@ -129,11 +138,24 @@ struct CardScreen: View {
         .tint(Theme.card)
         .screenID("card-screen")
         .sheet(item: $editing) { h in HoleEditSheet(roundID: roundID, number: h.number) }
+        .confirmationDialog("Remove this round? It is removed on all your devices.", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Remove round", role: .destructive) {
+                store.removeRound(roundID)
+                nav.home()
+            }
+            Button("Cancel", role: .cancel) {}
+        }
         .onAppear {
             guard store.isTestRun, PictureArgs.sheet == "edit", !opened else { return }
             opened = true
             editing = store.data.round(roundID)?.holes.first
         }
+    }
+
+    /// The hole the hole screen is on (kept on this device), when it belongs to this round.
+    private func holeInPlay(_ r: Round) -> Int? {
+        guard let d = store.draft, d.round == roundID else { return nil }
+        return r.hole(d.hole)?.number
     }
 
     private func finishQuestion(_ r: Round) -> String {

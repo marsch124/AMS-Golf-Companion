@@ -92,6 +92,9 @@ struct RootView: View {
                 }
         }
         .tint(Theme.play)
+        .alert("Not saved", isPresented: Binding(get: { store.notSaved != nil }, set: { if !$0 { store.notSaved = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(store.notSaved ?? "") }
         .onAppear { store.firstScreenShown(); openForPictures() }
         .onChange(of: phase) { _, new in
             if new == .active { store.cameToFront() }

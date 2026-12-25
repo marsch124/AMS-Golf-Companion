@@ -155,13 +155,21 @@ public enum RoundMaker {
         let holes = numbers.compactMap(course.hole)
         let indexes = holes.map(\.index)
         guard holes.count == numbers.count, indexes.allSatisfy({ $0 > 0 }), Set(indexes).count == indexes.count else { return (nil, .noIndex) }
-        if numbers.count >= 18 { return (Handicap.course18(index: index, slope: slope, courseRating: rating, par: par18), nil) }
+        // A handicap below zero gives no strokes: the app never takes strokes away, and never shows "-3 strokes".
+        func given(_ strokes: Int) -> (strokes: Int?, why: NoStrokes?) { (max(0, strokes), nil) }
+        if numbers.count >= 18 { return given(Handicap.course18(index: index, slope: slope, courseRating: rating, par: par18)) }
+        let par9 = holes.reduce(0) { $0 + $1.par }
+        // A 9-hole course whose card gives the rating of the nine itself (34.2, not 68.4): no 18-hole rating
+        // is that low, so the figure is taken for the nine.
+        if course.holeCount == 9, rating < Tee.lowestEighteenRating {
+            return given(Handicap.course9(index: index, slope9: slope, courseRating9: rating, par9: par9))
+        }
         // Nine holes: the club's own rating of that nine when it publishes one, else half the 18-hole figure.
         let front = (numbers.first ?? 1) <= 9
         if let slope9 = front ? tee.slope9 : tee.slope9Back, let rating9 = front ? tee.courseRating9 : tee.courseRating9Back {
-            return (Handicap.course9(index: index, slope9: slope9, courseRating9: rating9, par9: holes.reduce(0) { $0 + $1.par }), nil)
+            return given(Handicap.course9(index: index, slope9: slope9, courseRating9: rating9, par9: par9))
         }
-        return (Handicap.course9FromEighteen(index: index, slope: slope, courseRating: rating, par: par18), nil)
+        return given(Handicap.course9FromEighteen(index: index, slope: slope, courseRating: rating, par: par18))
     }
 
     /// The card of a round: each hole with its par, index, length and the strokes received on it.
@@ -205,12 +213,6 @@ public extension Round {
     mutating func finish(now: Date = .stamp) {
         guard !isTotalsOnly, finishedAt == nil else { return }
         finishedAt = now
-        meta.touch(now)
-    }
-    /// Opens a finished round again, to go on playing it.
-    mutating func reopen(now: Date = .stamp) {
-        guard !isTotalsOnly, finishedAt != nil else { return }
-        finishedAt = nil
         meta.touch(now)
     }
     /// Gives the round's strokes afresh from a handicap (typed after the round began) — what was played stays.

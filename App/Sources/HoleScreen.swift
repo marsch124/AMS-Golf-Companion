@@ -215,12 +215,13 @@ struct HoleScreen: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 // The word, not only a symbol: a toolbar shows a Label as its icon alone.
-                Button { nav.open(.card(roundID)) } label: { Text("Card").fontWeight(.semibold) }
+                Button { openCard() } label: { Text("Card").fontWeight(.semibold) }
                     .tint(Theme.card)
                     .accessibilityIdentifier("hole-card")
             }
         }
-        .onAppear { if number == 0 { begin() } }
+        // Back from the card: show what is saved or kept for this hole (it may have been changed there).
+        .onAppear { if number == 0 { begin() } else if let round { show(number, in: round) } }
         .onChange(of: strokes) { _, _ in keep() }
         .onChange(of: putts) { _, _ in keep() }
         .onChange(of: fairway) { _, _ in keep() }
@@ -237,14 +238,33 @@ struct HoleScreen: View {
 
     private func show(_ n: Int, in round: Round) {
         guard let h = round.hole(n) else { return }
-        number = n
+        let s: Int, p: Int, f: Fairway?
         if let d = store.draft, d.round == roundID, d.hole == n {
-            strokes = StrokeCount.fitting(d.strokes); putts = Putts.fitting(d.putts, strokes: strokes); fairway = d.fairway.flatMap(Fairway.init(rawValue:))
-        } else if let s = h.strokes {
-            strokes = s; putts = h.putts ?? Putts.fitting(Putts.start, strokes: s); fairway = h.knownFairway
+            s = StrokeCount.fitting(d.strokes); p = Putts.fitting(d.putts, strokes: s); f = d.fairway.flatMap(Fairway.init(rawValue:))
+        } else if let saved = h.strokes {
+            s = saved; p = h.putts ?? Putts.fitting(Putts.start, strokes: saved); f = h.knownFairway
         } else {
-            strokes = StrokeCount.fitting(h.par); putts = Putts.fitting(Putts.start, strokes: strokes); fairway = nil
+            s = StrokeCount.fitting(h.par); p = Putts.fitting(Putts.start, strokes: s); f = nil
         }
+        number = n; strokes = s; putts = p; fairway = f
+        // The hole on this screen is always the one kept on this device: the app opens on it again, and the
+        // card's "Go on" names it.
+        store.keepDraft(Store.Draft(round: roundID, hole: n, strokes: s, putts: p, fairway: f?.rawValue))
+    }
+
+    /// The card shows what is saved. So a hole whose numbers were changed here is saved before the card opens;
+    /// a hole only looked at (still at its starting numbers) stays "not played".
+    private func openCard() {
+        if let round, let h = round.hole(number), changed(h) {
+            store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway)
+            keep()
+        }
+        nav.open(.card(roundID))
+    }
+    private func changed(_ h: RoundHole) -> Bool {
+        if let s = h.strokes { return strokes != s || putts != (h.putts ?? Putts.fitting(Putts.start, strokes: s)) || fairway != h.knownFairway }
+        let start = StrokeCount.fitting(h.par)
+        return strokes != start || putts != Putts.fitting(Putts.start, strokes: start) || fairway != nil
     }
 
     /// What is on the screen is kept on this device at every change, so closing the app loses nothing.

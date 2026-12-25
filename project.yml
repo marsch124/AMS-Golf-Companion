@@ -64,6 +64,13 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleIconName: AppIcon
+        # The app's folder shows in iCloud Drive and in Files as "AMS Golf Companion" (golf.json, the safety
+        # copies, and the place for a "Bring in.json").
+        NSUbiquitousContainers:
+          iCloud.com.schabbauer.AMSGolfCompanion:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: AMS Golf Companion
+            NSUbiquitousContainerSupportedFolderLevels: Any
         # A Mac category — a wrong one makes the Mac TestFlight install fail.
         LSApplicationCategoryType: public.app-category.sports
         ITSAppUsesNonExemptEncryption: false

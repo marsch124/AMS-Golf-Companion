@@ -70,4 +70,56 @@ final class GolfUITests: XCTestCase {
         XCTAssertTrue(el(app, "guide-screen").waitForExistence(timeout: 5))
         XCTAssertTrue(el(app, "guide-part-hole").exists)
     }
+
+    /// The real path, with no sample data: the app as it starts on a new phone without iCloud (a simulator has
+    /// none). Type a course, play one hole, stop the app in the middle of the next hole — it must go on there,
+    /// with the strokes already counted on that hole. Needs a fresh install (remove the app from the simulator
+    /// first); skipped when the app already holds data.
+    func testRealStartARoundSurvivesStoppingTheApp() throws {
+        let app = XCUIApplication()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(el(app, "home-screen").waitForExistence(timeout: 30), "the first screen shows without iCloud")
+        guard el(app, "home-add-course").waitForExistence(timeout: 20) else { throw XCTSkip("needs a fresh install: the app already holds data") }
+        el(app, "home-add-course").tap()
+        let name = el(app, "editor-name")
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap(); name.typeText("Test Nine")
+        el(app, "editor-9").tap()
+        for n in 1...9 { app.segmentedControls["editor-par-\(n)"].buttons["4"].tap() }
+        el(app, "editor-save").tap()
+
+        XCTAssertTrue(el(app, "home-start").waitForExistence(timeout: 5), "a course with every par can be played")
+        el(app, "home-start").tap()
+        XCTAssertTrue(el(app, "start-go").waitForExistence(timeout: 5))
+        el(app, "start-go").tap()
+        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 5))
+        el(app, "hole-strokes-plus").tap()
+        el(app, "hole-next").tap()
+        XCTAssertTrue(el(app, "hole-running").waitForExistence(timeout: 5))
+        el(app, "hole-strokes-plus").tap(); el(app, "hole-strokes-plus").tap()
+        XCTAssertEqual(el(app, "hole-strokes").label, "6 strokes")
+
+        // Stopped in the middle of hole 2, without "Next hole".
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(el(app, "home-go-on").waitForExistence(timeout: 30), "the round in progress is still there")
+        el(app, "home-go-on").tap()
+        XCTAssertTrue(el(app, "hole-running").waitForExistence(timeout: 5))
+        XCTAssertEqual(el(app, "hole-strokes").label, "6 strokes", "the strokes counted on the hole in play are kept")
+        XCTAssertTrue(el(app, "hole-running").label.contains("5 strokes"), "hole 1 was saved: \(el(app, "hole-running").label)")
+
+        // The card shows the hole being typed (it is saved when the card opens) and names it on "Go on".
+        el(app, "hole-card").tap()
+        XCTAssertTrue(el(app, "card-hole-2").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "card-hole-2").label.contains("6 strokes"), el(app, "card-hole-2").label)
+        XCTAssertTrue(el(app, "card-go-on").label.contains("hole 2"), el(app, "card-go-on").label)
+        // A round started by mistake can be removed from its card.
+        el(app, "card-remove").tap()
+        let remove = app.buttons["Remove round"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        XCTAssertTrue(el(app, "home-start").waitForExistence(timeout: 5), "back on the first screen, ready for a new round")
+        XCTAssertFalse(el(app, "home-go-on").exists)
+    }
 }

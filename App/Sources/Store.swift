@@ -152,7 +152,13 @@ final class Store: ObservableObject {
                 // The own copy of the account before was set aside at the start before this one; only the offline
                 // file is still to do. The own copy that is here now belongs to this account: read as always.
                 if d.bool(forKey: Store.accountChangeOpen) { changed = true }
-                if let raw = try? Data(contentsOf: local) { own = try? JSONDecoder.app.decode(GolfData.self, from: raw) }
+                if let raw = try? Data(contentsOf: local) {
+                    if let read = try? JSONDecoder.app.decode(GolfData.self, from: raw) { own = read }
+                    else if !raw.isEmpty {
+                        // Never written over: what was scored without iCloud may live only in this file.
+                        try? fm.moveItem(at: local, to: localDir.appendingPathComponent("Could not be read " + StoreFiles.stamp() + " " + local.lastPathComponent))
+                    }
+                }
             }
             if let account { d.set(account, forKey: "accountMark") }
         }
@@ -386,6 +392,8 @@ final class Store: ObservableObject {
         guard fileState == .looking, place != nil else { return }
         sharedLoaded = true
         setState(.ready)
+        // As after an empty start: nothing is written to the shared file until iCloud has said what exists.
+        startedEmpty = true
         if waitingToShare { scheduleSave() }
     }
 
@@ -544,6 +552,12 @@ final class Store: ObservableObject {
     }
     /// This device's own copy could not be written (storage full): said on every screen until it works again.
     @Published private(set) var localProblem: String?
+    /// Said once, as an alert, when a change could not be kept because a newer version of the app has saved the
+    /// data: a form must never close as if it had saved.
+    @Published var notSaved: String?
+    private func refuse() {
+        notSaved = "A newer version of the app has saved your data. Update this \(Device.word) first, then do it again — nothing was changed."
+    }
 
     private func retrySoon() {
         retryWork?.cancel()
@@ -604,7 +618,7 @@ final class Store: ObservableObject {
 
     /// Applies a change, saves (debounced) and merges with what is on disk.
     func update(_ change: (inout GolfData) -> Void) {
-        guard !needsUpdate else { return }
+        guard !needsUpdate else { refuse(); return }
         change(&data)
         scheduleSave()
     }
@@ -638,7 +652,8 @@ final class Store: ObservableObject {
     }
 
     private func changeRound(_ id: String, _ change: (inout Round) -> Void) {
-        guard !needsUpdate, let i = data.rounds.firstIndex(where: { $0.id == id && !$0.isRemoved }) else { return }
+        guard !needsUpdate else { refuse(); return }
+        guard let i = data.rounds.firstIndex(where: { $0.id == id && !$0.isRemoved }) else { return }
         var r = data.rounds[i]
         change(&r)
         guard r != data.rounds[i] else { return }
@@ -650,6 +665,8 @@ final class Store: ObservableObject {
 
     /// "Next hole": the hole is saved at once, also without internet.
     func saveHole(round id: String, hole: Int, strokes: Int, putts: Int, fairway: Fairway?) {
+        // Not saved (a newer version has the data): the numbers kept on this device stay.
+        guard !needsUpdate else { refuse(); return }
         changeRound(id) { $0.save(hole: hole, strokes: strokes, putts: putts, fairway: fairway) }
         if draft?.round == id, draft?.hole == hole { clearDraft() }
     }
@@ -672,13 +689,14 @@ final class Store: ObservableObject {
         flushSoon()
     }
 
-    func saveCourse(_ course: Course) { save(course, in: \.courses); flushSoon() }
+    func saveCourse(_ course: Course) { save(course, in: \.courses); flushSoon(); giveStrokesToRoundInProgress() }
     /// Rounds played there keep their own card and the course's name.
     func removeCourse(_ id: String) { remove(id, in: \.courses); flushSoon() }
 
     /// The handicap read in Min Golf on a day. One value per day: typing again for the same day replaces it.
     func setHandicap(_ index: Double, day: String) {
-        guard !needsUpdate, HandicapEntry.range.contains(index) else { return }
+        guard !needsUpdate else { refuse(); return }
+        guard HandicapEntry.range.contains(index) else { return }
         let value = (index * 10).rounded() / 10
         if var same = data.liveHandicaps.first(where: { $0.day == day }) {
             same.index = value
@@ -687,6 +705,13 @@ final class Store: ObservableObject {
             save(HandicapEntry(day: day, index: value), in: \.handicaps)
         }
         flushSoon()
+        giveStrokesToRoundInProgress()
+    }
+    /// A round in progress that got no strokes at its start takes them as soon as they can be given: the handicap
+    /// typed, or the course's rating and indexes filled in, while the round is being played. A round that already
+    /// has its strokes keeps them.
+    private func giveStrokesToRoundInProgress() {
+        if let r = roundInProgress, canGiveStrokes(r) { giveStrokes(round: r.id) }
     }
     func removeHandicap(_ id: String) { remove(id, in: \.handicaps); flushSoon() }
 

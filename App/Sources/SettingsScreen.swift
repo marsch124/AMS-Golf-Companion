@@ -170,7 +170,7 @@ struct HandicapSheet: View {
                             .accessibilityIdentifier("handicap-day")
                     }
                 }
-                Button { save() } label: { Label("Save handicap", systemImage: "square.and.arrow.down.fill") }
+                Button { save() } label: { Label("Save handicap", systemImage: "person.text.rectangle.fill") }
                     .buttonStyle(MainButtonStyle(colour: Theme.handicap)).accessibilityIdentifier("handicap-save-bottom")
             }
             .navigationTitle("Handicap")
@@ -194,7 +194,9 @@ struct HandicapSheet: View {
                 whole = tenths / 10; tenth = tenths % 10
             }
         }
+        // 54 is the highest handicap: no tenth above it, whichever wheel is turned.
         .onChange(of: whole) { _, new in if new == 54 { tenth = 0 } }
+        .onChange(of: tenth) { _, new in if whole == 54, new != 0 { tenth = 0 } }
     }
 
     private func wheel(_ title: String, _ selection: Binding<Int>, _ range: ClosedRange<Int>, _ id: String) -> some View {

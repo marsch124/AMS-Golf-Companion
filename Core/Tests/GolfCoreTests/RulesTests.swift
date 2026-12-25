@@ -27,6 +27,38 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(RoundMaker.playing(course: birch, tee: tee, numbers: Array(10...18), index: 18.4).strokes, 9, "the back nine has no rating of its own")
     }
 
+    func testANineHoleCourseAndAHandicapBelowZero() {
+        // A 9-hole course, par 35, whose card gives the rating of the nine itself: 9.2 × 119 ÷ 113 + (34.2 − 35) = 8.89 → 9
+        let holes = (1...9).map { Hole(number: $0, par: $0 == 3 ? 3 : 4, index: $0) }
+        var tee = Tee(id: "t", name: "Yellow", courseRating: 34.2, slope: 119)
+        let nine = Course(id: "nine", name: "Invented Nine", holeCount: 9, tees: [tee], holes: holes)
+        XCTAssertEqual(nine.par, 35)
+        XCTAssertEqual(RoundMaker.playing(course: nine, tee: tee, numbers: Array(1...9), index: 18.4).strokes, 9)
+        // The same course rated for two rounds (68.4 against par 70): half of 17.78 = 8.89 → 9. The same answer.
+        tee.courseRating = 68.4
+        XCTAssertEqual(RoundMaker.playing(course: nine, tee: tee, numbers: Array(1...9), index: 18.4).strokes, 9)
+        // A handicap that works out below zero gives no strokes — never "-3 strokes".
+        tee.courseRating = 60.0
+        XCTAssertEqual(RoundMaker.playing(course: nine, tee: tee, numbers: Array(1...9), index: 0.5).strokes, 0)
+        XCTAssertEqual(RoundMaker.playing(course: birch, tee: Tee(id: "x", name: "Short", courseRating: 60.0, slope: 100), numbers: Array(1...18), index: 0.5).strokes, 0)
+    }
+
+    func testAFinishedRoundStaysFinishedOnEveryDevice() {
+        // The iPhone finishes the round; the iPad, still showing it in progress, saves a hole later.
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        let begun = RoundMaker.start(course: birch, tee: yellow, part: .first9, handicap: 18.4, day: "2026-07-01", now: start)!
+        var phone = begun, pad = begun
+        for n in 1...9 { phone.save(hole: n, strokes: 5, putts: 2, fairway: nil, now: start.addingTimeInterval(Double(n) * 600)) }
+        phone.finish(now: start.addingTimeInterval(6000))
+        pad.save(hole: 6, strokes: 4, putts: 2, fairway: nil, now: start.addingTimeInterval(9000))
+        let merged = GolfData.merged(GolfData(rounds: [phone]), GolfData(rounds: [pad])).rounds[0]
+        XCTAssertFalse(merged.inProgress, "finished on one device stays finished")
+        XCTAssertEqual(merged.finishedAt, start.addingTimeInterval(6000))
+        XCTAssertEqual(merged.hole(6)?.strokes, 4, "the newest save of a hole still wins")
+        XCTAssertEqual(merged.hole(5)?.strokes, 5)
+        XCTAssertEqual(GolfData.merged(GolfData(rounds: [pad]), GolfData(rounds: [phone])).rounds[0], merged, "the same on every device")
+    }
+
     func testStrokesReceivedPerHole() {
         let indexes = birch.sortedHoles.map(\.index)
         // 19 strokes on 18 holes: one each, and one more on the hardest hole (index 1 = hole 4).
@@ -144,7 +176,8 @@ final class RulesTests: XCTestCase {
         d.handicaps = [HandicapEntry(id: "a", day: "2026-05-01", index: 20.4), HandicapEntry(id: "b", day: "2026-06-20", index: 19.1)]
         XCTAssertEqual(d.handicap(on: "2026-06-01")?.index, 20.4)
         XCTAssertEqual(d.handicap(on: "2026-06-20")?.index, 19.1)
-        XCTAssertNil(d.handicap(on: "2026-04-30"))
+        // A round from before the first value was read is measured against that first value.
+        XCTAssertEqual(d.handicap(on: "2026-04-30")?.index, 20.4)
         let cal = Calendar(identifier: .gregorian)
         XCTAssertFalse(HandicapAge.isStale(readOn: "2026-06-20", today: "2026-07-20", calendar: cal))   // 30 days
         XCTAssertTrue(HandicapAge.isStale(readOn: "2026-06-20", today: "2026-07-21", calendar: cal))    // 31 days
