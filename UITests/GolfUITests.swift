@@ -76,6 +76,42 @@ final class GolfUITests: XCTestCase {
     /// with the strokes already counted on that hole. Needs a fresh install (remove the app from the simulator
     /// first); skipped when the app already holds data.
     func testRealStartARoundSurvivesStoppingTheApp() throws {
+        // Real mode writes where the app really keeps its data: only ever on a simulator, which has no iCloud.
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("runs on a simulator only: on a real device or a Mac it would type into the real data")
+        #else
+        try realStart()
+        #endif
+    }
+
+    /// A save that cannot be kept (a newer version of the app has saved the data) says "Not saved" on the very
+    /// page with Save, and that page stays open with what was typed; "Next hole" stays on its hole.
+    func testARefusedSaveSaysSoAndKeepsThePageOpen() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-needsUpdate", "-open", "card", "-sheet", "edit"]
+        app.launch()
+        XCTAssertTrue(el(app, "edit-save").waitForExistence(timeout: 20))
+        el(app, "hole-strokes-plus").tap()
+        el(app, "edit-save").tap()
+        let alert = app.alerts["Not saved"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the alert shows over the open page")
+        alert.buttons["OK"].tap()
+        XCTAssertTrue(el(app, "edit-save").waitForExistence(timeout: 3), "the page stays open")
+        el(app, "edit-cancel").tap()
+
+        el(app, "card-go-on").tap()
+        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 5))
+        let facts = el(app, "hole-facts").label
+        el(app, "hole-strokes-plus").tap()
+        let typed = el(app, "hole-strokes").label
+        el(app, "hole-next").tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the alert shows on the hole screen too")
+        alert.buttons["OK"].tap()
+        XCTAssertEqual(el(app, "hole-facts").label, facts, "the screen stays on its hole")
+        XCTAssertEqual(el(app, "hole-strokes").label, typed, "with the strokes typed")
+    }
+
+    private func realStart() throws {
         let app = XCUIApplication()
         app.launchArguments = []
         app.launch()

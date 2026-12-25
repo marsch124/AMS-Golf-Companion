@@ -186,6 +186,7 @@ struct HandicapSheet: View {
         }
         .tint(Theme.handicap)
         .macSheet(height: 480)
+        .notSavedAlert()
         .onAppear {
             guard !ready else { return }
             ready = true
@@ -214,8 +215,7 @@ struct HandicapSheet: View {
     }
 
     private func save() {
-        store.setHandicap(value, day: Day.text(day))
-        dismiss()
+        if store.setHandicap(value, day: Day.text(day)) { dismiss() }
     }
 }
 

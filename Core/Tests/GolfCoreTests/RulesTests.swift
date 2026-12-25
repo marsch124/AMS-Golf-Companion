@@ -37,6 +37,13 @@ final class RulesTests: XCTestCase {
         // The same course rated for two rounds (68.4 against par 70): half of 17.78 = 8.89 → 9. The same answer.
         tee.courseRating = 68.4
         XCTAssertEqual(RoundMaker.playing(course: nine, tee: tee, numbers: Array(1...9), index: 18.4).strokes, 9)
+        // A short 9-hole course, par 27, rated 49.2 for two rounds: 49.2 is NOT the nine's own rating —
+        // half of 18.4 × 80 ÷ 113 + (49.2 − 54) = 8.23 → 4, not 29. Rated for the nine itself (24.6): 4 as well.
+        let short = Course(id: "short", name: "Invented Short Nine", holeCount: 9, tees: [tee], holes: (1...9).map { Hole(number: $0, par: 3, index: $0) })
+        var low = Tee(id: "t", name: "Yellow", courseRating: 49.2, slope: 80)
+        XCTAssertEqual(RoundMaker.playing(course: short, tee: low, numbers: Array(1...9), index: 18.4).strokes, 4)
+        low.courseRating = 24.6
+        XCTAssertEqual(RoundMaker.playing(course: short, tee: low, numbers: Array(1...9), index: 18.4).strokes, 4)
         // A handicap that works out below zero gives no strokes — never "-3 strokes".
         tee.courseRating = 60.0
         XCTAssertEqual(RoundMaker.playing(course: nine, tee: tee, numbers: Array(1...9), index: 0.5).strokes, 0)

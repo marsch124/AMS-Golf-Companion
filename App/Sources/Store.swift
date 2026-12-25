@@ -105,6 +105,9 @@ final class Store: ObservableObject {
     private var screenShown = false
     /// True when this device was last used with another Apple account: its old local copy was set aside.
     private(set) var accountChanged = false
+    /// At this start the copy kept on this device could not be read. It was set aside, never written over; the
+    /// first screen says so, because rounds scored without iCloud may be missing.
+    private(set) var ownCopyUnreadable = false
 
     var needsUpdate: Bool { data.isFromNewerVersion }
     var inCloud: Bool { place?.inCloud ?? false }
@@ -136,6 +139,7 @@ final class Store: ObservableObject {
         //    Only for the SAME Apple account: after a change of account the old copy is set aside, never merged.
         //    A small local file: read here, at once, so the first screen already shows the real days.
         var changed = false
+        var unreadable = false
         var own: GolfData?
         if !isTestRun {
             let account = Store.accountMark()
@@ -157,6 +161,7 @@ final class Store: ObservableObject {
                     else if !raw.isEmpty {
                         // Never written over: what was scored without iCloud may live only in this file.
                         try? fm.moveItem(at: local, to: localDir.appendingPathComponent("Could not be read " + StoreFiles.stamp() + " " + local.lastPathComponent))
+                        unreadable = true
                     }
                 }
             }
@@ -164,6 +169,7 @@ final class Store: ObservableObject {
         }
         disk = Disk(testHome: testHome, localDir: localDir, accountChanged: changed)
         accountChanged = changed
+        ownCopyUnreadable = unreadable
         if let own { data = GolfData.merged(data, own) }
         // No first-start seed: a real first start is EMPTY. Only `-demo` fills the (temporary) data with the sample.
         // `-empty` shows the very first start.
@@ -259,6 +265,8 @@ final class Store: ObservableObject {
             sharedLoaded = true
             setState(.ready)
             if first || waitingToShare { scheduleSave() }
+            // The handicap typed on another device: the round being played here takes its strokes now.
+            giveStrokesToRoundInProgress()
         case .damaged:
             // Its bytes are parked under Safety copies already.
             if !sharedLoaded { setState(.damaged) }
@@ -555,8 +563,17 @@ final class Store: ObservableObject {
     /// Said once, as an alert, when a change could not be kept because a newer version of the app has saved the
     /// data: a form must never close as if it had saved.
     @Published var notSaved: String?
+    /// How many pages with Save are open over the main window: the alert shows on the one in front.
+    @Published var sheetsOpen = 0
     private func refuse() {
         notSaved = "A newer version of the app has saved your data. Update this \(Device.word) first, then do it again — nothing was changed."
+    }
+    /// For a page with Save: true (and the alert) when nothing can be saved now, so the page stays open with
+    /// what was typed instead of closing as if it had saved.
+    func refusesChanges() -> Bool {
+        guard needsUpdate else { return false }
+        refuse()
+        return true
     }
 
     private func retrySoon() {
@@ -644,7 +661,7 @@ final class Store: ObservableObject {
     /// Starts a round and writes it at once. Nil when one is already in progress or the course cannot be played.
     @discardableResult
     func startRound(course: Course, tee: Tee, part: RoundPart) -> Round? {
-        guard !needsUpdate, data.roundInProgress == nil,
+        guard !refusesChanges(), data.roundInProgress == nil,
               let round = RoundMaker.start(course: course, tee: tee, part: part, handicap: handicapNow?.index) else { return nil }
         data.rounds.append(round)
         saveNow()
@@ -664,14 +681,43 @@ final class Store: ObservableObject {
     }
 
     /// "Next hole": the hole is saved at once, also without internet.
-    func saveHole(round id: String, hole: Int, strokes: Int, putts: Int, fairway: Fairway?) {
-        // Not saved (a newer version has the data): the numbers kept on this device stay.
-        guard !needsUpdate else { refuse(); return }
+    /// False when it could not be saved (a newer version has the data): the numbers kept on this device stay.
+    @discardableResult
+    func saveHole(round id: String, hole: Int, strokes: Int, putts: Int, fairway: Fairway?) -> Bool {
+        guard !refusesChanges() else { return false }
         changeRound(id) { $0.save(hole: hole, strokes: strokes, putts: putts, fairway: fairway) }
-        if draft?.round == id, draft?.hole == hole { clearDraft() }
+        // The hole screen's place is kept (the card's "Go on" names it); its typed numbers are now the saved ones.
+        if draft?.round == id, draft?.hole == hole, let saved = data.round(id)?.hole(hole), let s = saved.strokes {
+            keepDraft(Draft(round: id, hole: hole, strokes: s, putts: saved.putts ?? putts, fairway: saved.fairway, touched: false))
+        }
+        return true
     }
-    func finishRound(_ id: String) { changeRound(id) { $0.finish() } }
-    func setNote(round id: String, _ text: String) { changeRound(id) { $0.note = text } }
+    @discardableResult
+    func finishRound(_ id: String) -> Bool {
+        guard !refusesChanges() else { return false }
+        changeRound(id) { $0.finish() }
+        if draft?.round == id { clearDraft() }
+        return true
+    }
+    @discardableResult
+    func setNote(round id: String, _ text: String) -> Bool {
+        guard !refusesChanges() else { return false }
+        changeRound(id) { $0.note = text }
+        return true
+    }
+    /// The hole the hole screen is on for this round (kept on this device), else the first hole not played yet.
+    /// The first screen and the card name this hole on their "Go on" buttons.
+    func holeInPlay(_ r: Round) -> Int? {
+        if let d = draft, d.round == r.id, let h = r.hole(d.hole) { return h.number }
+        return r.nextHole?.number
+    }
+    /// Why a round has no strokes — as things are NOW, not as they were when it started: after the handicap is
+    /// typed, a round that still lacks its tee's rating must not go on saying "No handicap typed yet".
+    func whyNoStrokes(_ r: Round) -> NoStrokes? {
+        guard r.playingHandicap == nil, !r.isTotalsOnly else { return nil }
+        guard let course = data.course(r.courseID), let tee = course.tee(r.teeID) else { return r.whyNoStrokes }
+        return RoundMaker.playing(course: course, tee: tee, numbers: r.holes.map(\.number), index: data.handicap(on: r.day)?.index).why ?? r.whyNoStrokes
+    }
     /// A round started without strokes gets them once the handicap (or the course's rating) is there.
     func giveStrokes(round id: String) {
         guard let r = data.round(id), let course = data.course(r.courseID), let h = data.handicap(on: r.day) else { return }
@@ -683,20 +729,34 @@ final class Store: ObservableObject {
               let h = data.handicap(on: r.day) else { return false }
         return RoundMaker.playing(course: course, tee: tee, numbers: r.holes.map(\.number), index: h.index).strokes != nil
     }
-    func removeRound(_ id: String) {
+    @discardableResult
+    func removeRound(_ id: String) -> Bool {
+        guard !refusesChanges() else { return false }
         remove(id, in: \.rounds)
         if draft?.round == id { clearDraft() }
         flushSoon()
+        return true
     }
 
-    func saveCourse(_ course: Course) { save(course, in: \.courses); flushSoon(); giveStrokesToRoundInProgress() }
+    @discardableResult
+    func saveCourse(_ course: Course) -> Bool {
+        guard !refusesChanges() else { return false }
+        save(course, in: \.courses); flushSoon(); giveStrokesToRoundInProgress()
+        return true
+    }
     /// Rounds played there keep their own card and the course's name.
-    func removeCourse(_ id: String) { remove(id, in: \.courses); flushSoon() }
+    @discardableResult
+    func removeCourse(_ id: String) -> Bool {
+        guard !refusesChanges() else { return false }
+        remove(id, in: \.courses); flushSoon()
+        return true
+    }
 
     /// The handicap read in Min Golf on a day. One value per day: typing again for the same day replaces it.
-    func setHandicap(_ index: Double, day: String) {
-        guard !needsUpdate else { refuse(); return }
-        guard HandicapEntry.range.contains(index) else { return }
+    @discardableResult
+    func setHandicap(_ index: Double, day: String) -> Bool {
+        guard !refusesChanges() else { return false }
+        guard HandicapEntry.range.contains(index) else { return false }
         let value = (index * 10).rounded() / 10
         if var same = data.liveHandicaps.first(where: { $0.day == day }) {
             same.index = value
@@ -706,14 +766,21 @@ final class Store: ObservableObject {
         }
         flushSoon()
         giveStrokesToRoundInProgress()
+        return true
     }
     /// A round in progress that got no strokes at its start takes them as soon as they can be given: the handicap
-    /// typed, or the course's rating and indexes filled in, while the round is being played. A round that already
-    /// has its strokes keeps them.
+    /// typed, or the course's rating and indexes filled in, while the round is being played — on this device or
+    /// on another one (after every read of the shared file). A round that already has its strokes keeps them.
     private func giveStrokesToRoundInProgress() {
+        guard !needsUpdate else { return }
         if let r = roundInProgress, canGiveStrokes(r) { giveStrokes(round: r.id) }
     }
-    func removeHandicap(_ id: String) { remove(id, in: \.handicaps); flushSoon() }
+    @discardableResult
+    func removeHandicap(_ id: String) -> Bool {
+        guard !refusesChanges() else { return false }
+        remove(id, in: \.handicaps); flushSoon()
+        return true
+    }
 
     /// A change made by hand on a page with Save: written right away, not in 0.4 s.
     private func flushSoon() { saveWork?.cancel(); saveNow() }
@@ -722,7 +789,9 @@ final class Store: ObservableObject {
 
     /// What is on the hole screen before "Next hole" is pressed. Kept on this device, so closing the app in the
     /// middle of a hole loses nothing.
-    struct Draft: Codable, Equatable { var round: String; var hole: Int; var strokes: Int; var putts: Int; var fairway: String? }
+    /// `touched`: the numbers were changed by hand on the hole screen and are not saved yet. An untouched one only
+    /// keeps the place (which hole the screen is on) — what is saved for that hole is what counts.
+    struct Draft: Codable, Equatable { var round: String; var hole: Int; var strokes: Int; var putts: Int; var fairway: String?; var touched: Bool }
     private static let draftKey = "holeDraft"
     private(set) lazy var draft: Draft? = defaults.data(forKey: Store.draftKey).flatMap { try? JSONDecoder().decode(Draft.self, from: $0) }
     func keepDraft(_ d: Draft) {

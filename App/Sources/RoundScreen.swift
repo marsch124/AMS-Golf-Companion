@@ -54,8 +54,7 @@ struct RoundScreen: View {
         }
         .confirmationDialog("Remove this round? It is removed on all your devices.", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove round", role: .destructive) {
-                store.removeRound(roundID)
-                nav.home()
+                if store.removeRound(roundID) { nav.home() }
             }
             Button("Cancel", role: .cancel) {}
         }
@@ -136,7 +135,7 @@ struct RoundScreen: View {
                         IconBadge(symbol: "person.text.rectangle.fill", colour: Theme.handicap, size: 34)
                         VStack(alignment: .leading, spacing: 0) {
                             Text("No strokes on this round").font(.headline)
-                            Text((round.whyNoStrokes?.line ?? "Your strokes count against par only.") + (store.canGiveStrokes(round) ? "" : " " + (round.whyNoStrokes?.fix ?? "")))
+                            Text((store.whyNoStrokes(round)?.line ?? "Your strokes count against par only.") + (store.canGiveStrokes(round) ? "" : " " + (store.whyNoStrokes(round)?.fix ?? "")))
                                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -220,8 +219,7 @@ struct NoteSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        store.setNote(round: roundID, text.trimmingCharacters(in: .whitespacesAndNewlines))
-                        dismiss()
+                        if store.setNote(round: roundID, text.trimmingCharacters(in: .whitespacesAndNewlines)) { dismiss() }
                     }
                     .fontWeight(.semibold).accessibilityIdentifier("note-save")
                 }
@@ -229,6 +227,7 @@ struct NoteSheet: View {
         }
         .tint(Theme.round)
         .macSheet(height: 360)
+        .notSavedAlert()
         .onAppear {
             guard !ready else { return }
             ready = true

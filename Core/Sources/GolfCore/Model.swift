@@ -48,8 +48,9 @@ public enum Fairway: String, CaseIterable, Identifiable, Sendable {
 
 /// One tee of a course ("Yellow"), with what the club's slope table says for men.
 public struct Tee: Codable, Equatable, Identifiable, Sendable {
-    /// A course rating below this can only be the rating of nine holes (18-hole ratings start well above it).
-    public static let lowestEighteenRating = 50.0
+    /// On a 9-hole course: is this the rating of the nine itself (near its par), not of two rounds (near twice
+    /// its par)? Par 35: 34.2 yes, 68.4 no. Par 27: 26.1 yes, 49.2 no.
+    public static func isNineRating(_ rating: Double, par9: Int) -> Bool { rating < Double(par9) * 1.5 }
     public var id: String
     public var name: String
     /// Par for 18 holes from this tee (a 9-hole course: played twice). nil = the sum of the holes' pars.

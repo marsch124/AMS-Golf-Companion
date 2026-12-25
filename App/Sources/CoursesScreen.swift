@@ -128,8 +128,7 @@ struct CourseScreen: View {
                 .onAppear { if store.isTestRun, PictureArgs.sheet == "editor", !opened { opened = true; changing = true } }
                 .confirmationDialog("Remove \(c.name)? Rounds played there stay, with their own card.", isPresented: $confirmRemove, titleVisibility: .visible) {
                     Button("Remove course", role: .destructive) {
-                        store.removeCourse(courseID)
-                        nav.back()
+                        if store.removeCourse(courseID) { nav.back() }
                     }
                     Button("Cancel", role: .cancel) {}
                 }

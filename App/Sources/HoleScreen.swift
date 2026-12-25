@@ -124,6 +124,7 @@ struct HoleEntry: View {
 struct HoleHeader: View {
     let round: Round
     let hole: RoundHole
+    @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -163,7 +164,7 @@ struct HoleHeader: View {
     }
     private var received: String {
         if round.givesStrokes { return hole.received == 0 ? "You get no stroke on this hole" : "You get \(count(hole.received, "stroke")) on this hole" }
-        return round.whyNoStrokes?.line ?? "You get no strokes on this round: your strokes count against par only."
+        return store.whyNoStrokes(round)?.line ?? "You get no strokes on this round: your strokes count against par only."
     }
 }
 
@@ -177,6 +178,8 @@ struct HoleScreen: View {
     @State private var strokes = 4
     @State private var putts = Putts.start
     @State private var fairway: Fairway?
+    /// The numbers on the screen were changed by hand and are not saved yet.
+    @State private var touched = false
 
     private var round: Round? { store.data.round(roundID) }
 
@@ -239,48 +242,52 @@ struct HoleScreen: View {
     private func show(_ n: Int, in round: Round) {
         guard let h = round.hole(n) else { return }
         let s: Int, p: Int, f: Fairway?
-        if let d = store.draft, d.round == roundID, d.hole == n {
+        // Numbers typed here by hand and not saved yet come first. Otherwise what is saved counts — also when
+        // another device saved this hole a moment ago: a screen that was only looked at never wins over it.
+        if let d = store.draft, d.round == roundID, d.hole == n, d.touched {
             s = StrokeCount.fitting(d.strokes); p = Putts.fitting(d.putts, strokes: s); f = d.fairway.flatMap(Fairway.init(rawValue:))
+            touched = true
         } else if let saved = h.strokes {
             s = saved; p = h.putts ?? Putts.fitting(Putts.start, strokes: saved); f = h.knownFairway
+            touched = false
         } else {
             s = StrokeCount.fitting(h.par); p = Putts.fitting(Putts.start, strokes: s); f = nil
+            touched = false
         }
         number = n; strokes = s; putts = p; fairway = f
         // The hole on this screen is always the one kept on this device: the app opens on it again, and the
-        // card's "Go on" names it.
-        store.keepDraft(Store.Draft(round: roundID, hole: n, strokes: s, putts: p, fairway: f?.rawValue))
+        // first screen and the card name it on "Go on".
+        store.keepDraft(Store.Draft(round: roundID, hole: n, strokes: s, putts: p, fairway: f?.rawValue, touched: touched))
     }
 
-    /// The card shows what is saved. So a hole whose numbers were changed here is saved before the card opens;
-    /// a hole only looked at (still at its starting numbers) stays "not played".
+    /// The card shows what is saved. So a hole changed here by hand is saved before the card opens; a hole only
+    /// looked at stays as it was ("not played", or what was saved for it).
     private func openCard() {
-        if let round, let h = round.hole(number), changed(h) {
-            store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway)
-            keep()
+        if touched {
+            guard store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway) else { return }
+            touched = false
         }
         nav.open(.card(roundID))
     }
-    private func changed(_ h: RoundHole) -> Bool {
-        if let s = h.strokes { return strokes != s || putts != (h.putts ?? Putts.fitting(Putts.start, strokes: s)) || fairway != h.knownFairway }
-        let start = StrokeCount.fitting(h.par)
-        return strokes != start || putts != Putts.fitting(Putts.start, strokes: start) || fairway != nil
-    }
 
-    /// What is on the screen is kept on this device at every change, so closing the app loses nothing.
+    /// What is on the screen is kept on this device at every change made by hand, so closing the app loses
+    /// nothing. (Numbers the screen set itself are kept by `show` already and are no change.)
     private func keep() {
         guard number > 0 else { return }
-        store.keepDraft(Store.Draft(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway?.rawValue))
+        if let d = store.draft, d.round == roundID, d.hole == number, d.strokes == strokes, d.putts == putts, d.fairway == fairway?.rawValue { return }
+        touched = true
+        store.keepDraft(Store.Draft(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway?.rawValue, touched: true))
     }
 
     /// Saves this hole, then shows the next one not played yet — or finishes the round after the last.
+    /// Not saved (a newer version has the data): the screen stays on this hole with its numbers.
     private func next() {
-        store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway)
+        guard store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway) else { return }
+        touched = false
         guard let after = store.data.round(roundID), after.hole(number)?.isPlayed == true else { return }
         if let n = after.holes.first(where: { $0.number > number && !$0.isPlayed }) ?? after.holes.first(where: { !$0.isPlayed }) {
             show(n.number, in: after)
-        } else {
-            store.finishRound(roundID)
+        } else if store.finishRound(roundID) {
             nav.replaceTop(with: .round(roundID))
         }
     }
@@ -324,8 +331,7 @@ struct HoleEditSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway)
-                        dismiss()
+                        if store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway) { dismiss() }
                     }
                     .fontWeight(.semibold).accessibilityIdentifier("edit-save")
                 }
@@ -333,5 +339,6 @@ struct HoleEditSheet: View {
         }
         .tint(Theme.play)
         .macSheet(height: 560)
+        .notSavedAlert()
     }
 }

@@ -45,14 +45,18 @@ struct CardTable: View {
         let strokes = played.reduce(0) { $0 + ($1.strokes ?? 0) }
         let points = played.reduce(0) { $0 + ($1.points ?? 0) }
         let putts = played.reduce(0) { $0 + ($1.putts ?? 0) }
-        // Like beside like: while some holes are still open, the par is the par of the holes played so far.
-        let counted = played.isEmpty || played.count == holes.count ? holes : played
+        // Like beside like: while some holes are still open, the par is the par of the holes played so far —
+        // and the row says so ("so far" under its name), so the par never changes its meaning unseen.
+        let partly = !played.isEmpty && played.count < holes.count
+        let counted = partly ? played : holes
         return row([name, "\(counted.reduce(0) { $0 + $1.par })", played.isEmpty ? "–" : "\(strokes)",
-                    played.isEmpty || !round.givesStrokes ? "–" : "\(points)", played.isEmpty ? "–" : "\(putts)"], bold: true)
+                    played.isEmpty || !round.givesStrokes ? "–" : "\(points)", played.isEmpty ? "–" : "\(putts)"], bold: true,
+                   under: partly ? "so far" : nil)
             .background(Theme.wash(Theme.card, scheme))
     }
 
-    private func row(_ cells: [String], header: Bool = false, bold: Bool = false, tint: Color? = nil) -> some View {
+    /// `under`: a small word under the row's name ("so far").
+    private func row(_ cells: [String], header: Bool = false, bold: Bool = false, tint: Color? = nil, under: String? = nil) -> some View {
         HStack(spacing: 0) {
             ForEach(Array(cells.enumerated()), id: \.offset) { i, text in
                 Group {
@@ -60,6 +64,11 @@ struct CardTable: View {
                         HStack(spacing: 2) {
                             Image(systemName: "star.fill").font(.caption2).foregroundStyle(Theme.points)
                             Text(text)
+                        }
+                    } else if i == 0, let under {
+                        VStack(spacing: -2) {
+                            Text(text)
+                            Text(under).font(.caption2).foregroundStyle(.secondary)
                         }
                     } else {
                         Text(text)
@@ -97,7 +106,8 @@ struct CardScreen: View {
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(round.courseName).font(.headline)
                                 Text("\(niceDay(round.day)) · \(round.teeName) · \(count(round.holes.count, "hole"))").font(.subheadline).foregroundStyle(.secondary)
-                                Text(round.playingHandicap.map { $0 > 0 ? "You get \(count($0, "stroke")) on this round" : "You get no strokes on this round" } ?? "No strokes on this round")
+                                // "0 strokes" (points are counted) must not read like "no strokes" (no handicap or rating: no points).
+                                Text(round.playingHandicap.map { "You get \(count($0, "stroke")) on this round" } ?? "No strokes on this round, so no points")
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
@@ -108,7 +118,7 @@ struct CardScreen: View {
                     if round.inProgress {
                         // Back to the hole screen, which stays on its hole: the button names that hole.
                         Button { nav.path = [.hole(roundID)] } label: {
-                            Label((holeInPlay(round) ?? round.nextHole?.number).map { "Go on with hole \($0)" } ?? "Back to the hole", systemImage: "flag.fill")
+                            Label(store.holeInPlay(round).map { "Go on with hole \($0)" } ?? "Back to the hole", systemImage: "flag.fill")
                         }
                         .buttonStyle(MainButtonStyle(colour: Theme.play)).accessibilityIdentifier("card-go-on")
                         if round.holesPlayed > 0 {
@@ -124,8 +134,7 @@ struct CardScreen: View {
                 }
                 .confirmationDialog(finishQuestion(round), isPresented: $confirmFinish, titleVisibility: .visible) {
                     Button("Finish round") {
-                        store.finishRound(roundID)
-                        nav.path = [.round(roundID)]
+                        if store.finishRound(roundID) { nav.path = [.round(roundID)] }
                     }
                     Button("Cancel", role: .cancel) {}
                 }
@@ -140,8 +149,7 @@ struct CardScreen: View {
         .sheet(item: $editing) { h in HoleEditSheet(roundID: roundID, number: h.number) }
         .confirmationDialog("Remove this round? It is removed on all your devices.", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove round", role: .destructive) {
-                store.removeRound(roundID)
-                nav.home()
+                if store.removeRound(roundID) { nav.home() }
             }
             Button("Cancel", role: .cancel) {}
         }
@@ -150,12 +158,6 @@ struct CardScreen: View {
             opened = true
             editing = store.data.round(roundID)?.holes.first
         }
-    }
-
-    /// The hole the hole screen is on (kept on this device), when it belongs to this round.
-    private func holeInPlay(_ r: Round) -> Int? {
-        guard let d = store.draft, d.round == roundID else { return nil }
-        return r.hole(d.hole)?.number
     }
 
     private func finishQuestion(_ r: Round) -> String {

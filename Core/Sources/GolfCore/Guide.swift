@@ -56,9 +56,9 @@ public enum Guide {
         ]),
         Part(id: "card", title: "The card", symbol: "list.number", hex: Hex.card, lines: [
             "Every hole in one list: par, strokes, points and putts.",
-            "The last rows are the totals; while you play they count the holes played so far.",
+            "The last rows are the totals; while you play they say \"so far\" and count the holes played.",
             "Tap a hole to change it.",
-            "Opening the card saves the hole you were typing.",
+            "Opening the card saves the hole when you changed its numbers; a hole only looked at stays open.",
             "A round started by mistake is removed here with \"Remove this round\".",
         ]),
         Part(id: "round", title: "Your round", symbol: "chart.bar.fill", hex: Hex.round, lines: [
@@ -70,16 +70,16 @@ public enum Guide {
         Part(id: "courses", title: "Courses", symbol: "map.fill", hex: Hex.courses, lines: [
             "Each course has its tees with course rating and slope, and every hole with par, index and length.",
             "\"Add a course\" lets you type a new one from its scorecard.",
-            "A course can be played once every hole has its par.",
             "Strokes are given only when the tee has a rating and every hole has its own index.",
             "A 9-hole course takes the rating of its nine or of two rounds, as the club's table gives it.",
+            "A course can be played once every hole has its par; until then the first screen says \"Finish your course\".",
         ]),
         Part(id: "handicap", title: "Your handicap", symbol: "person.text.rectangle.fill", hex: Hex.handicap, lines: [
             "You type your handicap from Min Golf in Settings, with the day you read it.",
             "A round uses the handicap that was in force on its day.",
             "After 30 days the app asks you to look in Min Golf again.",
             "Without a handicap you get no strokes, and your strokes count against par only.",
-            "Typed during a round, it gives that round its strokes at once.",
+            "Typed during a round, it gives that round its strokes at once, if the tee has its rating.",
         ]),
         Part(id: "data", title: "Your data", symbol: "icloud.fill", hex: Hex.storage, lines: [
             "Everything is kept in iCloud and shows on your iPhone, iPad and Mac.",

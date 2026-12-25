@@ -106,7 +106,7 @@ struct CourseEditor: View {
                 Button { add() } label: { Label("Add a tee", systemImage: "plus") }
                     .buttonStyle(TintButtonStyle(colour: Theme.courses)).accessibilityIdentifier("editor-tee-add")
                 Text("Course rating and slope are on the club's slope table, for men or ladies. Without them the tee gives no strokes."
-                     + (course.holeCount == 9 ? " On a 9-hole course type the rating as the table gives it: for the nine (about 27 to 40) or for two rounds (about 55 to 80)." : ""))
+                     + (course.holeCount == 9 ? " On a 9-hole course type the rating as the table gives it: for the nine (near its par) or for two rounds (near twice its par)." : ""))
                     .font(.footnote).foregroundStyle(.secondary).padding(.leading, 4).fixedSize(horizontal: false, vertical: true)
 
                 PartHeading(text: "Holes", colour: Theme.courses).padding(.top, 4).padding(.leading, 4)
@@ -175,6 +175,7 @@ struct CourseEditor: View {
         }
         .tint(Theme.courses)
         .macSheet(width: 560, height: 720)
+        .notSavedAlert()
     }
 
     /// What is still missing, said before saving (saving half a course is fine: it is finished later).
@@ -220,7 +221,7 @@ struct CourseEditor: View {
         }
         if let t = c.tees.first(where: { $0.slope.map { !(55...155).contains($0) } ?? false }) { problem = "\(t.name): a slope is between 55 and 155."; return }
         if let t = c.tees.first(where: { $0.courseRating.map { !(20...90).contains($0) } ?? false }) { problem = "\(t.name): a course rating is a number like 70.4."; return }
-        store.saveCourse(c)
-        dismiss()
+        // Not saved (a newer version has the data): the page stays open with everything typed.
+        if store.saveCourse(c) { dismiss() }
     }
 }

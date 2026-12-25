@@ -38,6 +38,24 @@ enum PictureArgs {
 /// The value of a launch argument, written `-open hole` (simulators) or `-open:hole` (the Mac).
 /// On the Mac a bare word after an argument is taken for a file to open, and the app then shows no window
 /// at all — so Mac pictures use the joined form.
+/// "Not saved": a change that could not be kept. On the main window and on every page with Save — an alert on
+/// the window behind never shows over an open sheet, so each sheet carries its own.
+private struct NotSavedAlert: ViewModifier {
+    let onSheet: Bool
+    @EnvironmentObject private var store: Store
+    func body(content: Content) -> some View {
+        content.alert("Not saved", isPresented: Binding(get: { store.notSaved != nil && store.sheetsOpen == (onSheet ? 1 : 0) },
+                                                         set: { if !$0 { store.notSaved = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(store.notSaved ?? "") }
+        .onAppear { if onSheet { store.sheetsOpen += 1 } }
+        .onDisappear { if onSheet { store.sheetsOpen = max(0, store.sheetsOpen - 1) } }
+    }
+}
+extension View {
+    func notSavedAlert(onSheet: Bool = true) -> some View { modifier(NotSavedAlert(onSheet: onSheet)) }
+}
+
 enum LaunchArg {
     static func value(_ name: String) -> String? {
         let a = ProcessInfo.processInfo.arguments
@@ -92,9 +110,7 @@ struct RootView: View {
                 }
         }
         .tint(Theme.play)
-        .alert("Not saved", isPresented: Binding(get: { store.notSaved != nil }, set: { if !$0 { store.notSaved = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: { Text(store.notSaved ?? "") }
+        .notSavedAlert(onSheet: false)
         .onAppear { store.firstScreenShown(); openForPictures() }
         .onChange(of: phase) { _, new in
             if new == .active { store.cameToFront() }

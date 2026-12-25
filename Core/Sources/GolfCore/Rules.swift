@@ -159,9 +159,10 @@ public enum RoundMaker {
         func given(_ strokes: Int) -> (strokes: Int?, why: NoStrokes?) { (max(0, strokes), nil) }
         if numbers.count >= 18 { return given(Handicap.course18(index: index, slope: slope, courseRating: rating, par: par18)) }
         let par9 = holes.reduce(0) { $0 + $1.par }
-        // A 9-hole course whose card gives the rating of the nine itself (34.2, not 68.4): no 18-hole rating
-        // is that low, so the figure is taken for the nine.
-        if course.holeCount == 9, rating < Tee.lowestEighteenRating {
+        // A 9-hole course whose card gives the rating of the nine itself (34.2 against par 35, not 68.4): a
+        // rating for two rounds lies near twice the nine's par, so anything under one and a half times the par
+        // is the nine's own. (Also right on a short course: par 27, two rounds rated 49.2.)
+        if course.holeCount == 9, Tee.isNineRating(rating, par9: par9) {
             return given(Handicap.course9(index: index, slope9: slope, courseRating9: rating, par9: par9))
         }
         // Nine holes: the club's own rating of that nine when it publishes one, else half the 18-hole figure.

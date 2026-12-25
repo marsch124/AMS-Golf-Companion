@@ -1,6 +1,6 @@
 # AMS Golf Companion — written specification
 
-Version 0.1 (1) · 26 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
+Version 0.1 (2) · 26 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
 The truth is the code; this document says in words what the code does. All examples are invented.
 
 ## 1. What the app is
@@ -63,13 +63,17 @@ From top to bottom:
 - **Ready to play** with the main button **Start a round** — or, when a round is in progress, **Round in progress**
   with the course, tee, number of holes, the running line ("After 4 holes: 19 strokes · 8 points") and the main
   button **Go on with your round — hole N**. Only one round can be in progress.
-  With no course that can be played: **Add a course**, which opens the course editor at once.
+  The hole named is the hole the hole screen is on (kept on this device), else the first hole not played yet —
+  the same hole the tap opens.
+  With no course at all: **Add a course**, which opens the course editor at once. With a course typed half-way
+  (a par or a tee still missing): **Finish your course**, which opens the list of courses, so it is finished and
+  not typed a second time.
 - **Handicap** row: the value in force today, the day it was read in Min Golf, and — when that day is more than 30
   days ago — "look in Min Golf and type today's". A tap opens the handicap sheet.
 - Two equal buttons: **Courses** and **Settings**.
 - **Rounds (N)**: every round, the newest first. Each row: course, day, tee, holes, strokes, points, and "N better /
-  worse than your handicap" or "In progress". The round in progress says how far it is ("4 of 9 holes"), so it never
-  reads as a shorter round than the line above it. A tap opens Your round (or the hole screen for the round in
+  worse than your handicap". The round in progress shows its length ("9 holes") and "In progress · 4 of 9 holes", so
+  it never reads as a shorter round than the card above it. A tap opens Your round (or the hole screen for the round in
   progress).
 
 ## 4. Start a round
@@ -102,9 +106,11 @@ used and the playing handicap. Changing the course later never changes a round a
 - The running line of the round so far.
 - The main button **Next hole** saves the hole and shows the next hole not played yet. On the last hole it reads
   **Finish round**: it saves the hole, finishes the round and shows Your round.
-- **Card** (top right, the word) opens the card. A hole whose numbers were changed on this screen is saved first,
-  so the card shows it; a hole only looked at (still at par, 2 putts, no fairway) stays "not played". The hole
-  screen stays on its hole: back from the card it shows what is saved for that hole.
+- **Card** (top right, the word) opens the card. A hole changed by hand on this screen (any minus, plus or
+  fairway tap) is saved first, so the card shows it; a hole only looked at stays as it was ("not played", or what
+  was saved for it). The hole screen stays on its hole: back from the card it shows what is saved for that hole.
+- Numbers typed by hand and not saved yet come first on this screen. A screen that was only looked at follows
+  what is saved — also when another device saves that hole meanwhile — and never writes its own figures over it.
 
 What is on the screen before "Next hole" is pressed is kept on this device at every change — and which hole that
 is, so the app opens on it again. Closing the app in the
@@ -114,12 +120,13 @@ the background, also later when there was no internet on the course.
 
 ## 6. The card
 
-- Header: course, day, tee, holes, "You get N strokes on this round".
+- Header: course, day, tee, holes, "You get N strokes on this round" ("You get 0 strokes…" when the handicap
+  works out at zero: points are still counted) or "No strokes on this round, so no points".
 - "Tap a hole to change it."
 - A table: Hole · Par · Strokes · Points · Putts. Holes not played show "–". On 18 holes an **Out** row after hole 9
-  and an **In** row after hole 18; always a **Total** row. While some holes are still open, these rows show the par
-  of the holes played so far beside the strokes of those holes (like beside like); with every hole played, the full
-  par.
+  and an **In** row after hole 18; always a **Total** row. While some holes of a row are still open, the row shows
+  the par of the holes played so far beside the strokes of those holes (like beside like) and says **so far** under
+  its name; with every hole played — or none — the full par.
 - A tap on a hole opens "Change hole N": the same strokes, putts and fairway as on the hole screen, with **Cancel**
   and **Save**. This works for finished rounds too.
 - For the round in progress: **Go on with hole N** (N is the hole the hole screen is on), **Finish the round now**
@@ -147,10 +154,11 @@ the background, also later when there was no internet on the course.
 - **Nine holes**: when the tee has its own nine-hole rating, half the index × the nine's slope ÷ 113 + (the nine's
   rating − the nine's par). Otherwise half of the unrounded 18-hole figure (18.94 ÷ 2 = 9.47 → 9). On an 18-hole
   course 0.1 cannot type a nine-hole rating; none of the three first courses publishes one.
-- **A 9-hole course** takes its rating as the club's table gives it. A rating below 50 can only be the rating of
-  the nine itself (34.2 against par 35): then half the index × slope ÷ 113 + (rating − par of the nine). A rating
-  of 50 or more is the rating for two rounds (68.4 against par 70): then half of the 18-hole figure. Example, index
-  18.4, slope 119: 9.2 × 119 ÷ 113 + (34.2 − 35) = 8.89 → 9 either way.
+- **A 9-hole course** takes its rating as the club's table gives it. A rating under one and a half times the
+  nine's par is the rating of the nine itself (34.2 against par 35): then half the index × slope ÷ 113 + (rating −
+  par of the nine). Anything above is the rating for two rounds (68.4 against par 70): then half of the 18-hole
+  figure. Example, index 18.4, slope 119: 9.2 × 119 ÷ 113 + (34.2 − 35) = 8.89 → 9 either way. The rule also holds
+  on a short course (par 27: 26.1 is the nine's, 49.2 is for two rounds).
 - **Strokes per hole**: the round's strokes are spread over the holes played — each hole gets the whole part
   (strokes ÷ holes), and the rest goes to the hardest holes, ranked by index among the holes played. Example: 10
   strokes on nine holes = one on every hole and a second on the hardest.
@@ -179,8 +187,11 @@ own and never shows a second handicap figure.
 More than 30 days after the day it was read, the first screen and Settings ask to look in Min Golf again.
 
 A round in progress that got no strokes at its start (no handicap yet, or the course had no rating or indexes)
-takes them at once when the handicap is typed or the course is completed while the round is played; what was played
-stays. A round that already has its strokes keeps them. At 54, the highest handicap, the tenth stays 0.
+takes them at once when the handicap is typed or the course is completed while the round is played — on this
+device, or on another one as soon as the shared file is read; what was played stays. A round that already has its
+strokes keeps them. While a round has no strokes, the reason shown is worked out as things are now (after the
+handicap is typed, a tee without rating says so, not "No handicap typed yet"). At 54, the highest handicap, the
+tenth stays 0.
 
 ## 10. Courses, and bringing older rounds in
 
@@ -215,7 +226,7 @@ The folder shows in iCloud Drive and in Files as **AMS Golf Companion**.
 
 Each device also keeps its own full copy outside iCloud, read first at every start and written at every save: the
 app opens at once and works without internet. Should that copy ever be unreadable, it is set aside under the name
-"Could not be read …" and never written over.
+"Could not be read …", never written over, and the first screen says so in red until the app is started again.
 
 Protections (the same as in the other AMS apps):
 
@@ -223,8 +234,9 @@ Protections (the same as in the other AMS apps):
 2. A file that exists in iCloud but is not on the device yet is waited for, never replaced.
 3. A damaged file is kept untouched under Safety copies; you decide what happens.
 4. A file saved by a newer version of the app is never written by an older one ("Update this device first"). A
-   change tried on the older device is answered with the alert "Not saved" — no form closes as if it had saved,
-   and the numbers of the hole being typed stay kept on the device.
+   change tried on the older device is answered with the alert "Not saved", shown on the very page with Save:
+   that page (course, handicap, hole, note, start a round) stays open with everything typed, "Next hole" stays on
+   its hole with its numbers, and nothing is removed or finished.
 5. When two devices write at the same moment, iCloud's set-aside copy is merged in.
 6. After a change of iCloud account the old device copy is set aside, never merged into the new account.
 7. A safety copy is made each day the app saves (60 kept, each read back before it counts). Settings → Safety
@@ -241,7 +253,7 @@ this device (red).
 
 Your handicap; every value typed; iCloud (state, last read, **Sync now**); Safety copies; How it works (each part
 in a few one-sentence lines, then Signs in this app — pictures follow in a later version); What's new (every
-version, newest first); the version ("AMS Golf Companion 0.1 (1)").
+version, newest first); the version ("AMS Golf Companion 0.1 (2)"; build 1 was never sent out).
 
 ## 13. Known limits of 0.1
 
@@ -253,6 +265,8 @@ version, newest first); the version ("AMS Golf Companion 0.1 (1)").
   in the same file comes in as "Unknown course".
 - Every save writes the whole file; with several hundred full rounds a save may be felt as a short pause.
 - "Put back" of a safety copy removes what the copy does not hold, also a round another device is still playing.
+  A round that was finished after the copy was made stays finished (finished never turns back), with the holes of
+  the copy.
 - Running as the iPhone edition on a Mac is possible but not meant; the first screen says so.
 
 ## 14. For tests and pictures

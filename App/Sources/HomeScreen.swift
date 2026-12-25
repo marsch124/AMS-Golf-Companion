@@ -40,6 +40,9 @@ struct HomeScreen: View {
 
     @ViewBuilder private var notices: some View {
         if let problem = store.localProblem { NoticeCard(text: problem, alarm: true, id: "notice-local") }
+        if store.ownCopyUnreadable {
+            NoticeCard(text: "The copy kept on this \(Device.word) could not be read. It was set aside, not removed. What is in iCloud is shown; a round played without internet may be missing.", alarm: true, id: "notice-unreadable")
+        }
         if let notice = store.storageNotice { NoticeCard(text: notice, alarm: store.fileState == .damaged) }
         if let problem = store.saveProblem {
             NoticeCard(text: "Not saved to iCloud: \(problem) It is kept on this \(Device.word) and tried again.", alarm: true, id: "notice-save")
@@ -74,6 +77,8 @@ struct HomeScreen: View {
     // MARK: Start, or go on
 
     private var playable: [Course] { store.data.liveCourses.filter(\.canBePlayed) }
+    /// A course exists but none can be played yet.
+    private var unfinished: Bool { playable.isEmpty && !store.data.liveCourses.isEmpty }
 
     @ViewBuilder private var start: some View {
         Card(wash: Theme.play) {
@@ -82,13 +87,16 @@ struct HomeScreen: View {
                     IconBadge(symbol: "figure.golf", colour: Theme.play, size: 40)
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Ready to play").font(.headline)
-                        Text(playable.isEmpty ? "Add a course first, with the par of every hole." : "Pick the course, the tee, and 9 or 18 holes.")
+                        Text(playable.isEmpty ? (unfinished ? "Your course still misses a par or a tee." : "Add a course first, with the par of every hole.") : "Pick the course, the tee, and 9 or 18 holes.")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 if playable.isEmpty {
-                    Button { addingCourse = true } label: { Label("Add a course", systemImage: "plus") }
-                        .buttonStyle(MainButtonStyle(colour: Theme.courses)).accessibilityIdentifier("home-add-course")
+                    // A course typed half-way already exists: its list, so it is finished, not typed a second time.
+                    Button { if unfinished { nav.open(.courses) } else { addingCourse = true } } label: {
+                        Label(unfinished ? "Finish your course" : "Add a course", systemImage: unfinished ? "map.fill" : "plus")
+                    }
+                    .buttonStyle(MainButtonStyle(colour: Theme.courses)).accessibilityIdentifier("home-add-course")
                 } else {
                     Button { starting = true } label: { Label("Start a round", systemImage: "flag.fill") }
                         .buttonStyle(MainButtonStyle(colour: Theme.play)).accessibilityIdentifier("home-start")
@@ -110,7 +118,7 @@ struct HomeScreen: View {
                     }
                 }
                 Button { nav.open(.hole(r.id)) } label: {
-                    Label(r.nextHole.map { "Go on with your round — hole \($0.number)" } ?? "Go on with your round", systemImage: "flag.fill")
+                    Label(store.holeInPlay(r).map { "Go on with your round — hole \($0)" } ?? "Go on with your round", systemImage: "flag.fill")
                 }
                 .buttonStyle(MainButtonStyle(colour: Theme.play)).accessibilityIdentifier("home-go-on")
             }
@@ -170,10 +178,9 @@ struct HomeScreen: View {
 struct RoundRow: View {
     let round: Round
     @Environment(\.colorScheme) private var scheme
-    /// A round in progress says how far it is ("4 of 9 holes"), so it never reads as a shorter round.
-    private var holesLine: String {
-        round.inProgress ? "\(round.holesPlayed) of \(count(round.holes.count, "hole"))" : count(round.holesPlayed, "hole")
-    }
+    /// A round in progress shows its length here ("9 holes") and how far it is on the line below
+    /// ("In progress · 4 of 9 holes"), so it never reads as a shorter round.
+    private var holesLine: String { count(round.inProgress ? round.holes.count : round.holesPlayed, "hole") }
     var body: some View {
         Card {
             HStack(spacing: 8) {
@@ -181,9 +188,10 @@ struct RoundRow: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(round.courseName.isEmpty ? "Round" : round.courseName).font(.headline).foregroundStyle(.primary).lineLimit(1)
                     Text("\(niceDay(round.day)) · \(round.teeName.isEmpty ? "" : round.teeName + " · ")\(holesLine)")
-                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                     if round.inProgress {
-                        Text("In progress").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.play, scheme))
+                        Text("In progress · \(round.holesPlayed) of \(count(round.holes.count, "hole"))")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.play, scheme)).lineLimit(1).minimumScaleFactor(0.8)
                     } else if let d = round.againstHandicap {
                         Text(Verdict.line(d)).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.round, scheme))
                     }
