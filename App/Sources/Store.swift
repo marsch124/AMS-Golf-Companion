@@ -791,7 +791,20 @@ final class Store: ObservableObject {
     /// middle of a hole loses nothing.
     /// `touched`: the numbers were changed by hand on the hole screen and are not saved yet. An untouched one only
     /// keeps the place (which hole the screen is on) — what is saved for that hole is what counts.
-    struct Draft: Codable, Equatable { var round: String; var hole: Int; var strokes: Int; var putts: Int; var fairway: String?; var touched: Bool }
+    struct Draft: Codable, Equatable {
+        var round: String; var hole: Int; var strokes: Int; var putts: Int; var fairway: String?; var touched: Bool
+        init(round: String, hole: Int, strokes: Int, putts: Int, fairway: String?, touched: Bool) {
+            self.round = round; self.hole = hole; self.strokes = strokes; self.putts = putts; self.fairway = fairway; self.touched = touched
+        }
+        /// One kept without `touched` (an earlier build) held numbers typed by hand.
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            round = try c.decode(String.self, forKey: .round); hole = try c.decode(Int.self, forKey: .hole)
+            strokes = try c.decode(Int.self, forKey: .strokes); putts = try c.decode(Int.self, forKey: .putts)
+            fairway = try c.decodeIfPresent(String.self, forKey: .fairway)
+            touched = try c.decodeIfPresent(Bool.self, forKey: .touched) ?? true
+        }
+    }
     private static let draftKey = "holeDraft"
     private(set) lazy var draft: Draft? = defaults.data(forKey: Store.draftKey).flatMap { try? JSONDecoder().decode(Draft.self, from: $0) }
     func keepDraft(_ d: Draft) {

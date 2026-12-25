@@ -46,12 +46,13 @@ struct CardTable: View {
         let points = played.reduce(0) { $0 + ($1.points ?? 0) }
         let putts = played.reduce(0) { $0 + ($1.putts ?? 0) }
         // Like beside like: while some holes are still open, the par is the par of the holes played so far —
-        // and the row says so ("so far" under its name), so the par never changes its meaning unseen.
+        // and the row says so under its name ("so far"; on a round finished early "7 holes"), so the par never
+        // changes its meaning unseen.
         let partly = !played.isEmpty && played.count < holes.count
         let counted = partly ? played : holes
         return row([name, "\(counted.reduce(0) { $0 + $1.par })", played.isEmpty ? "–" : "\(strokes)",
                     played.isEmpty || !round.givesStrokes ? "–" : "\(points)", played.isEmpty ? "–" : "\(putts)"], bold: true,
-                   under: partly ? "so far" : nil)
+                   under: partly ? (round.inProgress ? "so far" : count(played.count, "hole")) : nil)
             .background(Theme.wash(Theme.card, scheme))
     }
 

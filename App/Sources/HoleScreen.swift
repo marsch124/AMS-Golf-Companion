@@ -178,8 +178,11 @@ struct HoleScreen: View {
     @State private var strokes = 4
     @State private var putts = Putts.start
     @State private var fairway: Fairway?
-    /// The numbers on the screen were changed by hand and are not saved yet.
+    /// The numbers on the screen were changed by hand and are not saved yet: they differ from `shown`.
     @State private var touched = false
+    /// What is saved for the hole on the screen (or its starting numbers when it is not played yet).
+    @State private var shown = Shown(strokes: 4, putts: Putts.start, fairway: nil)
+    private struct Shown: Equatable { var strokes: Int; var putts: Int; var fairway: Fairway? }
 
     private var round: Round? { store.data.round(roundID) }
 
@@ -241,48 +244,51 @@ struct HoleScreen: View {
 
     private func show(_ n: Int, in round: Round) {
         guard let h = round.hole(n) else { return }
-        let s: Int, p: Int, f: Fairway?
+        // What is saved for the hole, or its starting numbers.
+        let base: Shown
+        if let saved = h.strokes { base = Shown(strokes: saved, putts: h.putts ?? Putts.fitting(Putts.start, strokes: saved), fairway: h.knownFairway) }
+        else { let start = StrokeCount.fitting(h.par); base = Shown(strokes: start, putts: Putts.fitting(Putts.start, strokes: start), fairway: nil) }
+        var s = base.strokes, p = base.putts, f = base.fairway
         // Numbers typed here by hand and not saved yet come first. Otherwise what is saved counts — also when
         // another device saved this hole a moment ago: a screen that was only looked at never wins over it.
         if let d = store.draft, d.round == roundID, d.hole == n, d.touched {
             s = StrokeCount.fitting(d.strokes); p = Putts.fitting(d.putts, strokes: s); f = d.fairway.flatMap(Fairway.init(rawValue:))
-            touched = true
-        } else if let saved = h.strokes {
-            s = saved; p = h.putts ?? Putts.fitting(Putts.start, strokes: saved); f = h.knownFairway
-            touched = false
-        } else {
-            s = StrokeCount.fitting(h.par); p = Putts.fitting(Putts.start, strokes: s); f = nil
-            touched = false
         }
+        shown = base
+        touched = Shown(strokes: s, putts: p, fairway: f) != base
         number = n; strokes = s; putts = p; fairway = f
         // The hole on this screen is always the one kept on this device: the app opens on it again, and the
         // first screen and the card name it on "Go on".
         store.keepDraft(Store.Draft(round: roundID, hole: n, strokes: s, putts: p, fairway: f?.rawValue, touched: touched))
     }
 
-    /// The card shows what is saved. So a hole changed here by hand is saved before the card opens; a hole only
-    /// looked at stays as it was ("not played", or what was saved for it).
+    /// The card shows what is saved. So a hole whose numbers were changed here is saved before the card opens;
+    /// a hole only looked at — or changed and put back, a slip of the finger — stays as it was ("not played", or
+    /// what was saved for it). When nothing can be saved (a newer version has the data; the screen says so), the
+    /// card still opens and the typed numbers stay kept on this device.
     private func openCard() {
-        if touched {
-            guard store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway) else { return }
+        if touched, !store.needsUpdate, store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway) {
+            shown = Shown(strokes: strokes, putts: putts, fairway: fairway)
             touched = false
         }
         nav.open(.card(roundID))
     }
 
-    /// What is on the screen is kept on this device at every change made by hand, so closing the app loses
-    /// nothing. (Numbers the screen set itself are kept by `show` already and are no change.)
+    /// What is on the screen is kept on this device at every change, so closing the app loses nothing.
+    /// "Touched" = it differs from what is saved for the hole (or from its starting numbers).
     private func keep() {
         guard number > 0 else { return }
-        if let d = store.draft, d.round == roundID, d.hole == number, d.strokes == strokes, d.putts == putts, d.fairway == fairway?.rawValue { return }
-        touched = true
-        store.keepDraft(Store.Draft(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway?.rawValue, touched: true))
+        touched = Shown(strokes: strokes, putts: putts, fairway: fairway) != shown
+        store.keepDraft(Store.Draft(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway?.rawValue, touched: touched))
     }
 
     /// Saves this hole, then shows the next one not played yet — or finishes the round after the last.
     /// Not saved (a newer version has the data): the screen stays on this hole with its numbers.
     private func next() {
-        guard store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway) else { return }
+        // A hole already saved and not changed here is not saved a second time: a new time stamp would let this
+        // screen win over a correction another device made a moment ago.
+        let alreadySaved = !touched && round?.hole(number)?.isPlayed == true
+        guard alreadySaved || store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway) else { return }
         touched = false
         guard let after = store.data.round(roundID), after.hole(number)?.isPlayed == true else { return }
         if let n = after.holes.first(where: { $0.number > number && !$0.isPlayed }) ?? after.holes.first(where: { !$0.isPlayed }) {

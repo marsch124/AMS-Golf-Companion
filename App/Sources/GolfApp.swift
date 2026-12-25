@@ -17,6 +17,9 @@ struct GolfApp: App {
         }
         #if os(macOS)
         .defaultSize(width: 980, height: 760)
+        // One window: the app keeps one place (which screen, which page with Save is open) for itself, so a
+        // second window would only mirror the first — and an alert could show in the wrong one.
+        .commands { CommandGroup(replacing: .newItem) { } }
         #endif
     }
 }

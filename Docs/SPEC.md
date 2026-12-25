@@ -106,9 +106,12 @@ used and the playing handicap. Changing the course later never changes a round a
 - The running line of the round so far.
 - The main button **Next hole** saves the hole and shows the next hole not played yet. On the last hole it reads
   **Finish round**: it saves the hole, finishes the round and shows Your round.
-- **Card** (top right, the word) opens the card. A hole changed by hand on this screen (any minus, plus or
-  fairway tap) is saved first, so the card shows it; a hole only looked at stays as it was ("not played", or what
-  was saved for it). The hole screen stays on its hole: back from the card it shows what is saved for that hole.
+- **Card** (top right, the word) opens the card. A hole whose numbers on this screen differ from what is saved
+  for it (or from its starting numbers) is saved first, so the card shows it; a hole only looked at — or changed
+  and put back, a slip of the finger — stays as it was ("not played", or what was saved for it). The hole screen
+  stays on its hole: back from the card it shows what is saved for that hole.
+- **Next hole** on a hole that is already saved and was not changed here just moves on, without saving it a
+  second time (a new time stamp could win over a correction made on another device a moment ago).
 - Numbers typed by hand and not saved yet come first on this screen. A screen that was only looked at follows
   what is saved — also when another device saves that hole meanwhile — and never writes its own figures over it.
 
@@ -126,7 +129,7 @@ the background, also later when there was no internet on the course.
 - A table: Hole · Par · Strokes · Points · Putts. Holes not played show "–". On 18 holes an **Out** row after hole 9
   and an **In** row after hole 18; always a **Total** row. While some holes of a row are still open, the row shows
   the par of the holes played so far beside the strokes of those holes (like beside like) and says **so far** under
-  its name; with every hole played — or none — the full par.
+  its name (on a round finished early: "7 holes"); with every hole played — or none — the full par.
 - A tap on a hole opens "Change hole N": the same strokes, putts and fairway as on the hole screen, with **Cancel**
   and **Save**. This works for finished rounds too.
 - For the round in progress: **Go on with hole N** (N is the hole the hole screen is on), **Finish the round now**
@@ -236,7 +239,8 @@ Protections (the same as in the other AMS apps):
 4. A file saved by a newer version of the app is never written by an older one ("Update this device first"). A
    change tried on the older device is answered with the alert "Not saved", shown on the very page with Save:
    that page (course, handicap, hole, note, start a round) stays open with everything typed, "Next hole" stays on
-   its hole with its numbers, and nothing is removed or finished.
+   its hole with its numbers, and nothing is removed or finished. The card can still be opened to look at.
+   On the Mac the app has one window (no "New Window").
 5. When two devices write at the same moment, iCloud's set-aside copy is merged in.
 6. After a change of iCloud account the old device copy is set aside, never merged into the new account.
 7. A safety copy is made each day the app saves (60 kept, each read back before it counts). Settings → Safety
