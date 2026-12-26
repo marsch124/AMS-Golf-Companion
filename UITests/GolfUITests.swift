@@ -391,11 +391,57 @@ final class GolfUITests: XCTestCase {
         let said = el(app, "editor-find-result")
         XCTAssertTrue(said.waitForExistence(timeout: 5))
         XCTAssertTrue(said.label.contains("18 holes, 3 tees"), said.label)
+        // 0.5: the holes come from OpenStreetMap by themselves (an invented answer here), the club's page and each
+        // nine's rating are on the page.
+        let map = el(app, "editor-map-result")
+        XCTAssertTrue(map.waitForExistence(timeout: 10))
+        XCTAssertEqual(map.label, "From OpenStreetMap: 18 of 18 holes placed. Look at them on \"Place the holes\" after Save.")
+        XCTAssertEqual(app.textFields["editor-page"].value as? String, "https://www.birchhill.example/")
+        XCTAssertTrue(app.textFields["editor-tee-rating9"].firstMatch.exists)
         XCTAssertEqual(app.textFields["editor-name"].value as? String, "Birch Hill Golf Club")
         XCTAssertEqual(app.textFields["editor-metres-1"].value as? String, "340")
         XCTAssertTrue(app.segmentedControls["editor-par-2"].buttons["5"].isSelected)
         el(app, "editor-save").tap()
         XCTAssertTrue(app.staticTexts["Birch Hill Golf Club"].waitForExistence(timeout: 5), "saved: the course is in the list")
+        // The new course is on the map already, and its page has the button to the club's page.
+        app.staticTexts["Birch Hill Golf Club"].tap()
+        XCTAssertTrue(el(app, "course-placed").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "course-placed").label.contains("On the map: 18 of 18 holes"), el(app, "course-placed").label)
+        XCTAssertTrue(el(app, "course-page").exists)
+        XCTAssertTrue(el(app, "course-nines").label.contains("White"), el(app, "course-nines").label)
+    }
+
+    /// 0.5 — "Check against the internet": a course he has is laid beside the service's; what he switches on is
+    /// taken into the editor, and saved with Save.
+    func testCheckingACourseAgainstTheInternet() {
+        let app = launch(["-open", "course", "-find", "results"])
+        XCTAssertTrue(el(app, "course-change").waitForExistence(timeout: 20))
+        XCTAssertFalse(el(app, "course-page").exists, "no club page yet")
+        el(app, "course-change").tap()
+        XCTAssertTrue(el(app, "editor-check").waitForExistence(timeout: 5))
+        XCTAssertFalse(el(app, "editor-find").exists, "finding is for a new course; this one is checked")
+        el(app, "editor-check").tap()
+        XCTAssertTrue(el(app, "find-row-b1rchh1l").waitForExistence(timeout: 10))
+        el(app, "find-row-b1rchh1l").tap()
+        // What differs: the metres of both tees, a tee that is not here, and the club's page (a gap: on already).
+        let take = el(app, "check-take")
+        XCTAssertTrue(take.waitForExistence(timeout: 10))
+        XCTAssertEqual(el(app, "check-headline").label, "4 things differ. Switch on what you want to take.")
+        XCTAssertEqual(take.label, "Take 1 change")
+        let tee = app.switches["check-change-tee-0-white"]
+        XCTAssertTrue(tee.exists)
+        XCTAssertTrue(tee.label.hasPrefix("A tee that is not here: White"), tee.label)
+        // The switch itself sits at the right end of its line.
+        tee.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertEqual(take.label, "Take 2 changes")
+        take.tap()
+        let said = el(app, "editor-check-result")
+        XCTAssertTrue(said.waitForExistence(timeout: 5))
+        XCTAssertEqual(said.label, "Taken from golfcourseapi.com: 2 changes. Check them, then press Save.")
+        XCTAssertEqual(app.textFields["editor-page"].value as? String, "https://www.birchhill.example/")
+        el(app, "editor-save").tap()
+        XCTAssertTrue(el(app, "course-page").waitForExistence(timeout: 5), "saved: the course page has the club's page")
+        XCTAssertTrue(app.staticTexts["White"].exists, "and the tee that was taken")
     }
 
     /// 0.3 on the hole screen: the hole's picture with the metres to the green, the player's note for the hole,
@@ -406,7 +452,9 @@ final class GolfUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 20))
         XCTAssertTrue(el(app, "hole-map").exists, "the hole's picture")
-        XCTAssertTrue(el(app, "hole-distance").label.hasSuffix("m to the middle of the green"), el(app, "hole-distance").label)
+        // The sample's greens have an edge: front, middle and back (0.5).
+        XCTAssertTrue(el(app, "hole-distance").label.hasPrefix("Front "), el(app, "hole-distance").label)
+        XCTAssertTrue(el(app, "hole-distance").label.contains(" · Middle "), el(app, "hole-distance").label)
         XCTAssertTrue(el(app, "hole-note").label.contains("Aim left"), "the note written for this hole")
 
         // Hole 14: par 4 with 1 stroke received, so picked up counts as 4 + 2 + 1 = 7 and gives no points.
@@ -472,6 +520,16 @@ final class GolfUITests: XCTestCase {
         XCTAssertEqual(el(app, "place-count").label, "On the map: 18 of 18 holes")
         el(app, "place-next").tap()
         XCTAssertTrue(says.label.hasPrefix("Hole 2 is on the map"), says.label)
+        // 0.5 — a hole that is not on the map is fetched from OpenStreetMap (an invented answer here); the holes
+        // that are on the map stay. The sample's second hole has two bends: four Undos take it off the map.
+        XCTAssertTrue(el(app, "place-fetch").exists, "also with every hole on the map: holes placed by hand get their green's edge")
+        for _ in 0..<4 { el(app, "place-undo").tap() }
+        XCTAssertEqual(el(app, "place-count").label, "On the map: 17 of 18 holes")
+        el(app, "place-fetch").tap()
+        let fetched = el(app, "place-fetched")
+        XCTAssertTrue(fetched.waitForExistence(timeout: 10))
+        XCTAssertEqual(fetched.label, "From OpenStreetMap: 1 of 18 holes placed. 17 were on the map already and stay. Look at them, then press Save.")
+        XCTAssertEqual(el(app, "place-count").label, "On the map: 18 of 18 holes")
         el(app, "place-save").tap()
         XCTAssertTrue(el(app, "course-place").waitForExistence(timeout: 5), "Save closes the page")
     }

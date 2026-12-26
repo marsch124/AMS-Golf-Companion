@@ -3,8 +3,8 @@ import MapKit
 import GolfCore
 
 /// "Place the holes" (orange): where each hole of a course lies, tapped on Apple's satellite picture — the middle of
-/// the tee, then the middle of the green, then any bend. The hole screen then shows the hole's picture and the
-/// metres to the green. Cancel and Save.
+/// the tee, then the middle of the green, then any bend — or fetched from OpenStreetMap, where the course is drawn
+/// there (since 0.5). The hole screen then shows the hole's picture and the metres to the green. Cancel and Save.
 struct PlaceHolesScreen: View {
     let courseID: String
     /// The hole to begin with (from the hole screen); else the first hole that is not on the map yet.
@@ -25,6 +25,13 @@ struct PlaceHolesScreen: View {
     @State private var finding = false
     @State private var findProblem: String?
     @State private var ready = false
+    /// The middle of what the picture shows: the holes are fetched from round there.
+    @State private var centre: Spot?
+    @State private var fetching = false
+    @State private var fetched: String?
+    @State private var fetchWork: Task<Void, Never>?
+    /// Holes on this page came from OpenStreetMap: its contributors are named with the course.
+    @State private var fromMap = false
     /// A tap waits a moment before it counts: two quick taps are the map's "look closer", not two places.
     @State private var waitingTap: Task<Void, Never>?
     @FocusState private var searching: Bool
@@ -69,6 +76,18 @@ struct PlaceHolesScreen: View {
                                 .accessibilityIdentifier("place-count")
                         }
                     }
+                    // Instead of tapping: the holes as OpenStreetMap has them drawn, where it has. Also when every
+                    // hole is on the map: holes placed by hand then get the edge of their green, for front and back.
+                    Button { fetch() } label: {
+                        Label(fetching ? "Fetching the holes …" : "Fetch the holes from OpenStreetMap", systemImage: "square.and.arrow.down")
+                    }
+                    .buttonStyle(TintButtonStyle(colour: Theme.courses, height: 36))
+                    .accessibilityHint("Places every hole that is drawn there round the middle of this picture. A hole you placed yourself stays, and gets the edge of its green.")
+                    .accessibilityIdentifier("place-fetch")
+                    if let fetched {
+                        Text(fetched).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.courses, scheme))
+                            .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("place-fetched")
+                    }
                     if net.offline {
                         Label("No internet: the picture may stay empty.", systemImage: "wifi.slash")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.storage, scheme))
@@ -94,6 +113,9 @@ struct PlaceHolesScreen: View {
                                 MapPolyline(coordinates: points.map(\.coordinate))
                                     .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
                             }
+                            if h.greenShape.count >= 3 {
+                                MapPolygon(coordinates: h.greenShape.map(\.coordinate)).foregroundStyle(.clear).stroke(.white, lineWidth: 2)
+                            }
                             if let tee = h.tee {
                                 Annotation("Tee", coordinate: tee.coordinate, anchor: .bottom) { end("Tee") }.annotationTitles(.hidden)
                             }
@@ -110,6 +132,7 @@ struct PlaceHolesScreen: View {
                         }
                     }
                     .mapStyle(.imagery(elevation: .flat))
+                    .onMapCameraChange(frequency: .onEnd) { centre = Spot($0.camera.centerCoordinate) }
                     // Beside the map's own gestures (moving, pinching), not instead of them.
                     .simultaneousGesture(SpatialTapGesture(coordinateSpace: .local).onEnded { tap in
                         searching = false
@@ -155,7 +178,7 @@ struct PlaceHolesScreen: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if store.savePlaces(course: courseID, touched) || store.notSaved == nil { dismiss() }
+                        if store.savePlaces(course: courseID, touched, credit: fromMap ? MapHoles.credit : nil) || store.notSaved == nil { dismiss() }
                     }
                     .fontWeight(.semibold).accessibilityIdentifier("place-save")
                 }
@@ -168,19 +191,55 @@ struct PlaceHolesScreen: View {
             Button("Leave without saving", role: .destructive) { dismiss() }
             Button("Go on placing", role: .cancel) {}
         } message: {
-            Text("The places you tapped on this page are not kept.")
+            Text("What you changed on this page is not kept.")
         }
         .interactiveDismissDisabled()
         .notSavedAlert()
         .screenID("place-screen")
         .onAppear { begin() }
+        .onDisappear { fetchWork?.cancel() }
+    }
+
+    // MARK: From OpenStreetMap
+
+    /// Fetches every hole drawn round the middle of the picture and lays the course's holes onto the map.
+    /// A hole placed by hand stays where it is. Nothing is kept before Save.
+    private func fetch() {
+        guard !fetching, let course = store.data.course(courseID) else { return }
+        let near = centre ?? course.spot ?? holes.compactMap(\.tee).first ?? (store.isTestRun ? MapHoles.Sample.spot : nil)
+        guard let near, near.isValid else { fetched = "Move the picture onto the course first."; return }
+        fetching = true; fetched = nil; searching = false
+        let pars = Dictionary(holes.map { ($0.number, $0.par) }, uniquingKeysWith: { a, _ in a })
+        fetchWork = Task {
+            defer { fetching = false }
+            do {
+                let answer = try await MapService.holes(near: near, pars: holes.map(\.par), sample: store.isTestRun)
+                guard !Task.isCancelled else { return }
+                let outcome = MapHoles.pick(answer, pars: pars, count: holes.count, near: near)
+                guard case .found(let drawn) = outcome else {
+                    fetched = (MapHoles.line(outcome) ?? "") + (outcome == .none ? " Move the picture onto the course and try again, or tap the holes yourself." : " Tap the holes yourself.")
+                    return
+                }
+                let laid = MapHoles.lay(drawn, on: holes)
+                // Something came from the map (a place, or a green's edge for a hole placed by hand).
+                if laid.holes != holes { fromMap = true }
+                holes = laid.holes
+                fetched = laid.line + (laid.placed > 0 ? " Look at them, then press Save." : (laid.changed ? " Press Save to keep them." : ""))
+                // The picture goes to the hole in hand, or to the first one that is on the map now.
+                if let h = current, let line = HoleLine(h) { show(line) }
+                else if let any = holes.compactMap({ HoleLine($0) }).first { show(any, wide: true) }
+            } catch {
+                guard !Task.isCancelled else { return }
+                fetched = MapService.sentence((error as? MapService.Problem) ?? .noAnswer)
+            }
+        }
     }
 
     /// The holes whose place was changed on this page.
     private var touched: [Hole] {
         holes.filter { h in
             guard let was = started.first(where: { $0.number == h.number }) else { return true }
-            return was.tee != h.tee || was.green != h.green || was.bends != h.bends
+            return was.tee != h.tee || was.green != h.green || was.bends != h.bends || was.greenShape != h.greenShape
         }
     }
 
@@ -205,7 +264,8 @@ struct PlaceHolesScreen: View {
     private func undo() {
         guard let i = holes.firstIndex(where: { $0.number == number }) else { return }
         if !holes[i].bends.isEmpty { holes[i].bends.removeLast() }
-        else if holes[i].green != nil { holes[i].green = nil }
+        // The green's edge belongs to the green: it goes with it.
+        else if holes[i].green != nil { holes[i].green = nil; holes[i].greenShape = [] }
         else { holes[i].tee = nil }
     }
 
@@ -236,6 +296,11 @@ struct PlaceHolesScreen: View {
         search = [course.name, course.place].filter { !$0.isEmpty }.joined(separator: ", ")
         if let h = current, let line = HoleLine(h) { show(line) }
         else if let any = holes.compactMap({ HoleLine($0) }).first { show(any, wide: true) }
+        // The course service said where the course lies: the picture opens there.
+        else if let spot = course.spot, spot.isValid {
+            position = .camera(MapCamera(centerCoordinate: spot.coordinate, distance: 2500, heading: 0, pitch: 0))
+            centre = spot
+        }
         // Not in a test run: nothing is asked of Apple's map there.
         else if !store.isTestRun { find() }
     }
@@ -258,6 +323,7 @@ struct PlaceHolesScreen: View {
             finding = false
             if let item = found?.mapItems.first {
                 position = .camera(MapCamera(centerCoordinate: item.location.coordinate, distance: 2500, heading: 0, pitch: 0))
+                centre = Spot(item.location.coordinate)
             } else {
                 findProblem = "\"\(text)\" was not found — or there is no internet right now. Try the name of the town, or move the picture there yourself."
             }

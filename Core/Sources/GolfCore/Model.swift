@@ -109,19 +109,23 @@ public struct Hole: Codable, Equatable, Identifiable, Sendable {
     public var tee: Spot?
     public var green: Spot?
     public var bends: [Spot]
+    /// The edge of the green as OpenStreetMap draws it (since 0.5), point by point round it. Empty = not known:
+    /// then only the metres to the middle are shown. It belongs to `green`: a green moved by hand loses it.
+    public var greenShape: [Spot]
     /// The player's own note for this hole ("aim left of the bunker"), shown every time it is played (since 0.3).
     public var note: String
     public var id: Int { number }
-    public init(number: Int, par: Int = 0, index: Int = 0, lengths: [String: Int] = [:], tee: Spot? = nil, green: Spot? = nil, bends: [Spot] = [], note: String = "") {
+    public init(number: Int, par: Int = 0, index: Int = 0, lengths: [String: Int] = [:], tee: Spot? = nil, green: Spot? = nil, bends: [Spot] = [], greenShape: [Spot] = [], note: String = "") {
         self.number = number; self.par = par; self.index = index; self.lengths = lengths
-        self.tee = tee; self.green = green; self.bends = bends; self.note = note
+        self.tee = tee; self.green = green; self.bends = bends; self.greenShape = greenShape; self.note = note
     }
-    enum CodingKeys: String, CodingKey { case number, par, index, lengths, tee, green, bends, note }
+    enum CodingKeys: String, CodingKey { case number, par, index, lengths, tee, green, bends, greenShape, note }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         number = try c.decode(Int.self, forKey: .number)
         par = try c.get(.par, 0); index = try c.get(.index, 0); lengths = try c.get(.lengths, [:])
         tee = try c.opt(.tee); green = try c.opt(.green); bends = try c.get(.bends, []); note = try c.get(.note, "")
+        greenShape = try c.get(.greenShape, [])
     }
     /// A file stays small: a hole without a place or a note is written as before 0.3.
     public func encode(to e: Encoder) throws {
@@ -130,6 +134,7 @@ public struct Hole: Codable, Equatable, Identifiable, Sendable {
         try c.encode(lengths, forKey: .lengths)
         try c.encodeIfPresent(tee, forKey: .tee); try c.encodeIfPresent(green, forKey: .green)
         if !bends.isEmpty { try c.encode(bends, forKey: .bends) }
+        if !greenShape.isEmpty { try c.encode(greenShape, forKey: .greenShape) }
         if !note.isEmpty { try c.encode(note, forKey: .note) }
     }
 }
@@ -148,12 +153,29 @@ public struct Course: Record, Sendable {
     /// Who the places of tee and green came from when they were not set by hand ("OpenStreetMap contributors");
     /// empty = set by hand. Shown under the hole's picture (since 0.3).
     public var layoutCredit: String
+    /// Since 0.5 — the club's web page (where its scorecard and slope table are); empty = none.
+    public var clubPage: String
+    /// The course's id at the course service, once it was found or checked there; empty = never.
+    public var serviceID: String
+    /// Where the course lies, as the course service says. "Place the holes" opens there.
+    public var spot: Spot?
 
-    public init(id: String = newID("course"), name: String = "", place: String = "", holeCount: Int = 18, tees: [Tee] = [], holes: [Hole] = [], layoutCredit: String = "", now: Date = .stamp) {
+    public init(id: String = newID("course"), name: String = "", place: String = "", holeCount: Int = 18, tees: [Tee] = [], holes: [Hole] = [], layoutCredit: String = "",
+                clubPage: String = "", serviceID: String = "", spot: Spot? = nil, now: Date = .stamp) {
         self.id = id; meta = Meta(now: now); self.name = name; self.place = place; self.holeCount = holeCount; self.tees = tees; self.holes = holes
-        self.layoutCredit = layoutCredit
+        self.layoutCredit = layoutCredit; self.clubPage = clubPage; self.serviceID = serviceID; self.spot = spot
     }
-    enum CodingKeys: String, CodingKey { case id, meta, name, place, holeCount, tees, holes, layoutCredit }
+    enum CodingKeys: String, CodingKey { case id, meta, name, place, holeCount, tees, holes, layoutCredit, clubPage, serviceID, spot }
+    /// A file stays small: what a course does not have is not written.
+    public func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id); try c.encode(meta, forKey: .meta); try c.encode(name, forKey: .name); try c.encode(place, forKey: .place)
+        try c.encode(holeCount, forKey: .holeCount); try c.encode(tees, forKey: .tees); try c.encode(holes, forKey: .holes)
+        try c.encode(layoutCredit, forKey: .layoutCredit)
+        if !clubPage.isEmpty { try c.encode(clubPage, forKey: .clubPage) }
+        if !serviceID.isEmpty { try c.encode(serviceID, forKey: .serviceID) }
+        try c.encodeIfPresent(spot, forKey: .spot)
+    }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -162,6 +184,7 @@ public struct Course: Record, Sendable {
         holeCount = try c.get(.holeCount, 18)
         tees = try c.get(.tees, []); holes = try c.get(.holes, [])
         layoutCredit = try c.get(.layoutCredit, "")
+        clubPage = try c.get(.clubPage, ""); serviceID = try c.get(.serviceID, ""); spot = try c.opt(.spot)
     }
 
     public var sortedHoles: [Hole] { holes.sorted { $0.number < $1.number } }
@@ -402,7 +425,13 @@ public struct HandicapEntry: Record, Sendable {
 
 public struct GolfData: Codable, Equatable, Sendable {
     /// 2 since 0.3: the places of tee and green, a note per hole, "picked up".
-    public static let currentFormat = 2
+    /// 3 since 0.5: the green's edge per hole; a course's club page, its id at the course service and its place.
+    public static let currentFormat = 3
+    /// The format 0.3 and 0.4 read. A file holding nothing that 0.5 added is still written with this number, so
+    /// starting 0.5 on one device does not shut out a device that is still on 0.4 — only saving something 0.5
+    /// added does (`neededFormat`).
+    public static let baseFormat = 2
+    /// The highest format seen in a file that was read (a new, empty store: `baseFormat`).
     public var format: Int
     public var courses: [Course]
     public var rounds: [Round]
@@ -413,7 +442,7 @@ public struct GolfData: Codable, Equatable, Sendable {
     public var unreadableHandicaps: [JSONValue]
 
     public init(courses: [Course] = [], rounds: [Round] = [], handicaps: [HandicapEntry] = []) {
-        format = GolfData.currentFormat
+        format = GolfData.baseFormat
         self.courses = courses; self.rounds = rounds; self.handicaps = handicaps
         unreadableCourses = []; unreadableRounds = []; unreadableHandicaps = []
     }
@@ -430,13 +459,32 @@ public struct GolfData: Codable, Equatable, Sendable {
     }
     public func encode(to e: Encoder) throws {
         var c = e.container(keyedBy: CodingKeys.self)
-        try c.encode(max(format, GolfData.currentFormat), forKey: .format)
+        try c.encode(writtenFormat, forKey: .format)
         var a = c.nestedUnkeyedContainer(forKey: .courses)
         for x in courses { try a.encode(x) }; for x in unreadableCourses { try a.encode(x) }
         var b = c.nestedUnkeyedContainer(forKey: .rounds)
         for x in rounds { try b.encode(x) }; for x in unreadableRounds { try b.encode(x) }
         var h = c.nestedUnkeyedContainer(forKey: .handicaps)
         for x in handicaps { try h.encode(x) }; for x in unreadableHandicaps { try h.encode(x) }
+    }
+
+    /// The lowest format that can hold what is in here: 3 when a course has anything 0.5 added (a green's edge,
+    /// the club's page, its id at the course service, its place), else the one 0.3 and 0.4 read.
+    public var neededFormat: Int {
+        let since05 = courses.contains { c in
+            !c.clubPage.isEmpty || !c.serviceID.isEmpty || c.spot != nil || c.holes.contains { !$0.greenShape.isEmpty }
+        }
+        return since05 ? 3 : GolfData.baseFormat
+    }
+
+    /// The number a save writes: never lower than the file it came from, never lower than its content needs.
+    public var writtenFormat: Int { max(format, neededFormat) }
+
+    /// The same data — whatever number the file it was read from carried, as long as a save would write the same.
+    public static func == (a: GolfData, b: GolfData) -> Bool {
+        a.writtenFormat == b.writtenFormat && a.courses == b.courses && a.rounds == b.rounds && a.handicaps == b.handicaps
+            && a.unreadableCourses == b.unreadableCourses && a.unreadableRounds == b.unreadableRounds
+            && a.unreadableHandicaps == b.unreadableHandicaps
     }
 
     /// A file written by a newer version of the app: this version shows it but never writes over it.

@@ -1,6 +1,6 @@
 # AMS Golf Companion — written specification
 
-Version 0.4 (5) · 26 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
+Version 0.5 (6) · 26 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
 The truth is the code; this document says in words what the code does. All examples are invented.
 
 ## 1. What the app is
@@ -27,7 +27,10 @@ has 17 situations and a search (15).
 
 New in 0.4: a new course found on the internet (section 21).
 
-Not in 0.4: reading rounds from Garmin; views over several rounds (putts over time, per course, the year);
+New in 0.5: the holes of a course from OpenStreetMap (22), the metres to the front and back of the green (23), the
+club's web page (24), the rating and slope of each nine (25), and a course checked against the internet (26).
+
+Not in 0.5: reading rounds from Garmin; views over several rounds (putts over time, per course, the year);
 "Next hole" from the Lock Screen.
 
 ## 2. Colours and signs
@@ -62,7 +65,12 @@ the middle of the green; crossed out = location is off), the lined note (your ow
 the pin (a place: where a course is, placing its holes), the orange dot with a number (on "Place the holes": a
 hole that is already on the map), the page in a frame (reads a scorecard from a photo). Since 0.4 also: the globe (the course search: finds a
 new course on the internet; its key is in Settings); and the crossed-out waves (no internet; 0.3: a hole's
-picture may stay empty) also stand on the course search when it has no internet. The words on a hole's
+picture may stay empty) also stand on the course search when it has no internet. Since 0.5 also: the arrow down
+into a box (on "Place the holes": fetches the holes from OpenStreetMap) and the thin white ring (on a hole's
+picture and on "Place the holes": the edge of the green, to which front and back are measured); the arrow head now
+stands for the metres to the green — its middle, and front and back where the edge is known; the globe also for
+checking a course he has; the compass also for a club's own page. The switches on "What differs" are the
+system's own on/off switch and mean what the page says in words: on = taken. The words on a hole's
 picture (Tee, Green, the distance, Bigger) are white on dark, whatever the look, because they lie on a photo. The tick means "fairway hit" and nothing else: a chosen button is
 shown by full colour, never by a tick.
 
@@ -182,7 +190,7 @@ the background, also later when there was no internet on the course.
   (a half goes up). Example: 18.4 × 128 ÷ 113 + (70.1 − 72) = 18.94 → 19.
 - **Nine holes**: when the tee has its own nine-hole rating, half the index × the nine's slope ÷ 113 + (the nine's
   rating − the nine's par). Otherwise half of the unrounded 18-hole figure (18.94 ÷ 2 = 9.47 → 9). On an 18-hole
-  course 0.1 cannot type a nine-hole rating; none of the three first courses publishes one.
+  course 0.1 to 0.4 could not type a nine-hole rating; since 0.5 each tee has the four fields (section 25).
 - **A 9-hole course** takes its rating as the club's table gives it. A rating under one and a half times the
   nine's par is the rating of the nine itself (34.2 against par 35): then half the index × slope ÷ 113 + (rating −
   par of the nine). Anything above is the rating for two rounds (68.4 against par 70): then half of the 18-hole
@@ -235,7 +243,11 @@ does not show — where the holes lie on the map and the notes for them.
 **Find the course on the internet** in the editor of a new course fills the whole page — name, place, tees with
 course rating and slope, every hole (0.4; section 21).
 The course page has a block **On the map** ("On the map: 5 of 18 holes" / "No hole is on the map yet", and whose
-places they are when they came from a file) and the button **Place the holes on the map** (0.3; section 17).
+places they are when they came from a file or — since 0.5 — from OpenStreetMap) and the button **Place the holes on
+the map** (0.3; section 17; since 0.5 with "Fetch the holes from OpenStreetMap", section 22).
+Since 0.5 the editor also has the field **Club's web page** (24), on an 18-hole course four fields per tee for the
+**rating and slope of each nine** (25), and — for a course he already has — **Check against the internet** (26); the
+course page has the button **The club's page** and, under the tees, the line with each nine's rating and slope.
 **Remove this course** asks first; rounds played there stay, with their own card.
 
 Lengths are metres.
@@ -264,6 +276,19 @@ on 0.2 leaves a file that says `"format": 2` and carries `"courses"` (may be emp
 made for a newer version — every file with places is written so.
 
 ## 11. Where the data lives, and how it is kept safe
+
+**Format 3 since 0.5**: a hole of a course may also hold `greenShape` (the edge of its green: a list of places;
+left out when empty); a course may also hold `clubPage` (the club's web address), `serviceID` (which course of
+the course service it is) and `spot` (where the course lies) — each left out when empty, so a course without them
+is written exactly as before. 0.5 reads formats 1 and 2 as they are. **The file gets the number 3 only when it
+holds one of these four** (`neededFormat`); until then 0.5 writes it as format 2, the one 0.3 and 0.4 read — so
+starting 0.5 on one device does not shut out a device still on 0.4, only saving something 0.5 added does. A
+file is never written with a lower number than it was read with. Two copies of the data count as the same when a
+save would write the same, whatever number the file carried. A device still on 0.4 (or older) that meets a
+format-3 file says "A newer version of the app saved your data", shows it and writes nothing until it is updated
+— so **every device is to be updated to 0.5**. Rule in the code: a new stored field raises the format by one in
+the same version. Unchanged: a course is one record, and when two devices change the same course before they
+have each other's change, the later save wins whole — also over holes fetched on the other device.
 
 **Format 2 since 0.3** (0.1 and 0.2 wrote format 1): a hole of a course may hold `tee`, `green`, `bends` (places as
 latitude and longitude) and `note`; a course `layoutCredit`; a hole of a round `pickedUp`. A hole without any of
@@ -319,7 +344,17 @@ The version line reads "AMS Golf Companion 0.4 (5)".
 ## 13. Known limits
 
 - A 9-hole course is played once round (no second round of the same nine as an 18).
-- A nine-hole rating of a tee cannot be typed; nine holes use half of the 18-hole figure.
+- Since 0.5 a tee of an 18-hole course can have the rating and slope of each nine; a tee without them uses half
+  of the 18-hole figure for nine holes.
+- Not every course is drawn hole by hole on OpenStreetMap (tried on 26 Dec 2026 with five courses: three were
+  drawn in full, with the edge of every green; two were not drawn at all). A course that is not drawn is placed
+  by tapping. A course drawn there without pars cannot be checked against the card and is placed as drawn.
+- Front and back of the green are known only where the green's edge came from OpenStreetMap; a green tapped or
+  moved by hand has the middle only. They are measured along the straight line from the player to the middle of
+  the green — not along the fairway, and not to the flag.
+- The course service names a club's page for about four clubs in ten, and it is the club's home page, not the
+  scorecard itself. Any other address can be typed or pasted.
+- The course service has the rating of each nine for few courses; the club's slope table is the source.
 - Handicaps better than 0 ("plus" handicaps) cannot be typed.
 - One round in progress at a time; a round cannot be started for a day in the past.
 - Rounds brought in from notes have no holes and cannot get them. A round in a "Bring in" file whose course is not
@@ -349,9 +384,9 @@ The version line reads "AMS Golf Companion 0.4 (5)".
 - A course from the internet is as good as the service's data (it says itself that it may hold errors): every
   number is to be checked against the card. Par and index of a hole are taken once, from the first tee that has
   them — when another tee says otherwise, the line in the editor names those holes (more than six: how many). The
-  service's ratings of each nine are not taken (the editor has no place to show them). The service's free plan answers 35
-  questions a day (a search is one, a course opened is one). A course already in the app cannot be filled from
-  the internet again (it would replace what was typed); it is changed by hand.
+  service's free plan answers 35 questions a day (a search is one, a course opened is one). A course already in
+  the app is not filled from the internet again (it would replace what was typed); since 0.5 it is checked
+  against it instead, difference by difference (section 26).
 - A key set on another device is on this one only when iCloud has brought it; a device iCloud has not told yet
   says "The search needs its key …" and offers "Look again". With iCloud off for the app the key stays on that
   device, also when iCloud is switched on later: it is pasted once more. Removing the key on one device in the
@@ -370,7 +405,11 @@ player that far along the way from tee to green: the distance line and the blue 
 `-lockCard` (a test or picture run may start a Lock Screen card; without it such a run starts and ends none),
 `-offline` (the pictures carry the "No internet" word). Since 0.4: `-sheet find` with `-open courses` (a new course
 with the search on top), `-sheet key` with `-open settings` (the key page), `-find results|course|use|nokey|used|offline|refused|down` (the search shows invented
-results, the first course found, the editor filled with it, the page without a key, or that problem). In every test run the course search
+results, the first course found, the editor filled with it, the page without a key, or that problem). Since 0.5:
+`-sheet check` with `-open course` (the editor of the course with the check on top; with `-find check` the page
+"What differs" for the first course found), and `-map offline|busy|none` (the question to OpenStreetMap fails that
+way, or finds nothing). In every test run the holes "from OpenStreetMap" are an invented answer laid round the
+place asked for, with the pars of the course on the page — never the internet. In every test run the course search
 answers with invented courses and never asks the internet. A value can also be joined with a colon
 (`-open:hole`, `-look:dark`): on the Mac it must be, because a bare word after an argument is taken for a file to
 open and the app then shows no window. Mac pictures: `Tools/mac-pictures.sh <built .app> <out-folder>` (a copy
@@ -668,8 +707,10 @@ every hole has one — the figure the course page shows after Save — else the 
 (3–6) and index (1–18) from the first tee that has them, and its metres from every tee. Lengths the service has
 only in yards are turned into metres (1 yard = 0.9144 m). A number no hole can have — also one far too big to be
 a number at all — is left empty, never taken. Nothing the page cannot show is taken: not the tee's own 18-hole par
-(the holes say the par) and not the service's ratings of each nine (a nine-hole round gets half of the 18-hole
-figure, section 8) — so no number he cannot see and change gives strokes.
+(the holes say the par). Up to 0.4 the service's ratings of each nine were not taken either, because the page had
+no place to show them; since 0.5 it has (section 25), and they are taken — so still no number he cannot see and
+change gives strokes. Since 0.5 "Use this course" also takes the club's page (when the search's line had one),
+the course's id at the service and its place, and then looks for the holes on OpenStreetMap (section 22).
 
 **The line in the editor** then says, for example: "Filled in from golfcourseapi.com: 18 holes, 3 tees. 1 tee
 without course rating and slope. 1 tee with another number of holes left out. Check it against the card, then
@@ -732,3 +773,168 @@ on nine holes; a number far too big is left empty; `testARealAnswerOfTheServiceI
 a file outside the repository when one is given, and is skipped otherwise). The key file and the questions: `CourseService.swift`. Screens:
 `CourseFinder.swift`. Screen test: `testFindingACourseOnTheInternet` (no key → the key page → a search → a
 course → the editor → Save).
+
+## 22. The holes from OpenStreetMap (new in 0.5)
+
+**What it is.** OpenStreetMap is a free map of the world drawn by volunteers. Many golf courses are drawn there
+hole by hole: each hole as a line from its tee to its green (with its number, usually its par, often its index),
+each green as an outline. The app can take these instead of 18 holes being tapped by hand.
+
+**When.** (1) By itself, for a **new course taken from the internet**: after "Use this course" the editor looks
+round the place the course service names. While it looks, a line reads "Looking for the holes on OpenStreetMap …";
+then one orange line says what came of it, for example "From OpenStreetMap: 18 of 18 holes placed." A new "Use
+this course" starts a new look, and a late answer of the old one is dropped. (2) By the button **Fetch the holes
+from OpenStreetMap** (the arrow down into a box) on "Place the holes", for **any course**: it looks round the
+middle of what the picture shows (so the picture is first moved onto the course — "Find" does it by name; a
+course that came from the internet opens there by itself). The button is always there — also when every hole is
+on the map: holes placed by hand then get the edge of their green. Its line ends "Look at them, then press Save."
+(or, when only edges came, "Press Save to keep them.").
+
+**What is asked, and of whom.** One question to `overpass-api.de` (OpenStreetMap's public question service): every
+line tagged as a golf hole and every outline tagged as a green within 2500 metres of a place. The place is the
+course's — rounded to three decimals, about a hundred metres. Never the player's position, no round, no handicap,
+no name. No key, no account. The answer is taken in only from that host, over a safe connection, not following
+a forward to another address, at most 4 million letters, giving up after 30 seconds of silence or 45 in all.
+
+**What is read.** Only lines with a hole number from 1 to 18 (the first number in the tag, so "Hole 7" is 7), at
+least two places, 30 to 900 metres long; a par from 3 to 6 (anything else counts as "no par given"); only closed
+green outlines of at least four places that are less than 150 metres across (thinned to 40 places at most). At
+most 400 holes and 400 greens, 200 places a line. Anything else in the answer is ignored; an answer that is not
+one is "could not read". The service also answers "here is the list" when it ran out of time or room, with a
+remark saying so: that is read as "busy, try again in a minute" — never as "nothing is drawn here", and a half
+list is never taken.
+
+**Which holes are this course's.** A hole's green outline is the one its last place lies in — or its first place
+(the hole was drawn backwards and is turned round), or the nearest outline within 20 metres. **One hole of each
+number: they are the course**, however far two of them lie apart. Where a number occurs more than once (a
+neighbouring course, a short course beside the big one), the round is followed from every hole drawn, forwards
+and backwards: the next hole is the one whose tee is nearest to the green before (a par that is not the card's
+counts as 300 metres more; a tee more than 700 metres away is another course — with numbers missing between two
+holes the reach is two or three times that). **A hole that clearly follows another course's hole is never
+taken**, also when this course's own hole of that number is not drawn: "clearly" means its tee is the nearest to
+that green, that green the nearest to its tee, they lie within 700 metres, and that green lies less than half as
+far from the tee as this round's own hole. Where two greens lie about as near to one tee (two courses meeting at
+the clubhouse, a hole drawn twice) nothing is clear, and the hole is not refused. Of all the rounds this gives,
+the best is the one with the most pars equal to the course's card, then the most holes, the fewest pars that
+differ, the least walking, and the one lying nearest to the place asked. **A round is taken only when at most
+one sixth of its known pars differ** (3 of 18): the best round that passes is taken, but never a smaller round
+in place of a bigger one that does not pass; when none can be taken the line reads "OpenStreetMap has holes drawn
+here, but their pars do not fit this course's card (0 of 18 fit): nothing was placed." **With more than one
+course drawn there and pars on fewer than half the holes, nothing can be told**: "OpenStreetMap has more than
+one course drawn here, and too few pars to tell which is this one: nothing was placed." And with more than one
+course drawn, a hole whose par is not the card's is left out. One course alone, drawn without pars, is placed as
+drawn. Nothing drawn: "OpenStreetMap has no golf holes drawn here." **What stays possible**, and why the lines say
+"Look at them": (1) two courses side by side, and a hole of this course is not drawn: the other course's hole of
+that number can still be taken when its par fits the card or is not on the map, and one of these holds — two
+holes in a row of this course are not drawn (or its first or last hole and the one beside it); this course's
+green before it lies within twice the other course's own walk to that tee; or the other course has nine holes
+and this course's 9 is not drawn, so that its 9th leads straight to this course's 10th. And the other way round:
+where another course's green lies less than half as far from one of this course's tees as its own green before
+it, that hole is left out ("Not found there"). (2) no
+number drawn twice: a lone hole of another course anywhere in the circle asked, with a number this course lacks,
+is taken — and a course that is not drawn at all is replaced by the one course that is, when the map has no pars
+to compare; (3) one number drawn twice (a doubled line, a practice hole) makes the map count as "more than one
+course": a course without pars on the map is then not placed, and a hole whose par lags the card is left out;
+(4) a round that passes is not taken when a bigger round with more fitting pars does not pass (17 holes of this
+course with few pars, 18 of a neighbour with many): the line then says the pars do not fit.
+
+**What is laid onto the course.** A hole that is not whole on the map — no tee, or no green (also a hole half
+tapped) — gets its tee (the line's first place), its green, up to six bends (of more, six spread evenly along the
+hole), and the green's edge. The green is the middle of the green's outline when that is the hole's own green —
+it lies inside the outline and within 40 metres of the line's end; on a big green shared by two holes the line's
+end stays the green; an outline the line does not end on, and whose middle is far, is another green's and is not
+taken. **A hole that is on the map already, with tee and green, keeps its places**; it only gets the green's
+edge, and only when its green lies inside that edge. The lines: "From OpenStreetMap: 16 of 18 holes placed. 2
+were on the map already and stay." · "… Not found there: holes 17 and 18." (not drawn, or not told apart from a
+course beside) · "The holes were on the map already and stay where they are. 12 greens got their edge from
+OpenStreetMap, for front and back." · "Every hole OpenStreetMap has was on the map already. Nothing was changed."
+· "OpenStreetMap has no hole of this course drawn."
+
+**When it does not work** the line says why: no internet, the service busy ("Try again in a minute"), no answer,
+or an answer that could not be read. In the editor it adds: "After Save you can fetch them on "Place the holes"."
+Two more words in the editor, so nothing is dropped silently: when 9 or 18 holes is switched while the app looks,
+"The number of holes was changed while the app looked on OpenStreetMap: no hole was placed."; and when Save is
+pressed while it still looks, a question comes up — "Still looking for the holes" with "Save now" (saves the
+course as it is, maybe without its holes on the map) and "Wait" (also Escape on the Mac). The question goes away by
+itself when the look ends. When holes were placed, the editor's line ends "Look at them on "Place the holes" after
+Save." (the editor has no picture).
+
+Rules: `MapHoles.swift` (tests `MapHolesTests`: an invented answer with two rows of holes, a hole drawn
+backwards, a "Hole 3", and a nine-hole short course beside it that must not be picked; a real answer can be read
+from a file outside the repository, skipped otherwise). The question: `MapService.swift`.
+
+## 23. Metres to the front and back of the green (new in 0.5)
+
+Where a hole's green has its edge (section 22), the distance line on the hole's picture reads **"Front 139 ·
+Middle 148 · Back 157 m"** instead of "148 m to the middle of the green", and the edge is drawn on the picture
+as a thin white ring (also on "Place the holes").
+
+**How it is measured.** A straight line from where the player stands to the middle of the green is crossed with
+the edge: the nearest crossing is the front, the farthest the back. So front and back are those of the green
+as it lies before the player, wherever on the hole they stand. The middle is the same figure as before.
+
+**When only the middle shows.** No edge known; the position is rough (worse than 15 metres: "About 150 m to the
+middle of the green"); the player stands on the green; or the edge does not hold the green's middle. A green
+that is moved or taken back by hand on "Place the holes" loses its edge. More than 1500 metres away it reads "You
+are not at this hole", as before.
+
+Rules: `GreenEnds`, `GreenDistance.line` in `Geo.swift`. The invented course of the pictures has a ring of 11
+metres round every green.
+
+## 24. The club's web page (new in 0.5)
+
+A course has the field **Club's web page (not needed)** in the editor, beside the compass. The course search
+fills it when its list names a page for the club (it does for about four clubs in ten; it is the club's home
+page). Any address can be typed or pasted — the page with the club's scorecard, for example.
+
+**What is accepted.** A web address beginning with http or https (a bare "www.club.se" gets "https://" put
+before it), with a host that has a dot, no name-and-password in it, no spaces, at most 300 letters. Anything else
+stops Save with "The club's web page must be a web address like www.club.se — or leave it empty."
+
+**Where it shows.** In the editor, "Open" beside the field; on the course page the button **The club's page**
+with the line "Opens club.se in your browser" (the host, without "www."). Both open the system's browser.
+
+## 25. The rating and slope of each nine (new in 0.5)
+
+On an 18-hole course each tee has four more fields in the editor: **Rating 1–9**, **Slope 1–9**, **Rating
+10–18**, **Slope 10–18** — from the club's slope table for nine holes. A round of the first or the second nine on
+that tee then gets its strokes by the handicap rule for nine holes (section 8: half the index × the nine's slope
+÷ 113 + the nine's rating − the nine's par); a tee without them gets half of the 18-hole figure, as before.
+
+**What is accepted.** Rating and slope of a nine only as a pair; a slope from 55 to 155; a rating from 20 to 50.
+Otherwise Save says which tee and which nine. A nine's rating counts only on a tee that also has its course
+rating and slope for 18 holes (a tee without those gives no strokes, and the editor says so). A course saved
+with 9 holes after it had 18 on the page loses the ratings of its nines at Save (the fields no longer show, and a figure
+that cannot be seen must not give strokes); a 9-hole course that came with them from a file keeps them. On a 9-hole course the four fields do not show; a nine's rating
+that a file brought in for such a course is kept and used as before (section 8). The course page lists
+them under the tees ("Rating and slope of nine holes — Yellow: holes 1–9 35.2 / 124, holes 10–18 34.9 / 126.").
+The course search fills them when the service has them (it has for few courses) and says so in its line ("1 tee
+with the rating of each nine.").
+
+## 26. Check a course against the internet (new in 0.5)
+
+**Change this course** has the button **Check against the internet** (the globe) where a new course has "Find the
+course on the internet". It opens the same search, with the course's name typed in; he taps the course. A course
+that was found or checked before is fetched at once by the id the app remembered — one question instead of two.
+
+**The page "What differs".** The service's course at the top ("at golfcourseapi.com, beside your Birch Hill");
+men's and ladies' tees to choose when the service has both (it opens with the list that fits his tees better);
+then one orange line — "4 things differ. Switch on what you want to take." or "Nothing differs: every number the
+service has is the same as here." — and **one line with a switch for each difference**:
+"Par: hole 3 from 4 to 3" · "Index: holes 4, 7 and 12" · "White: course rating and slope 71.9 / 131 → 72.3 / 133"
+· "White, holes 1–9: rating and slope none → 36.0 / 131" · "White: metres, hole 4 from 370 to 385" (more than
+three holes: how many, and the tee's total before and after) · "A tee that is not here: Red (66.4 / 115, 4995 m)"
+· "The club's web page: birchhill.example". A tee of his is matched with the service's by its name, else by the
+same rating and slope, else by the same length; a tee of his the service lacks is named under the list and stays.
+
+**The switches.** What fills a gap (a rating where he has none, the club's page) is on from the start; what would
+replace a number of his is off. The main button counts them: "Take 2 changes" / "Take nothing" / "Back to the
+course". It puts what is switched on into the editor, whose line then reads "Taken from golfcourseapi.com: 2
+changes. Check them, then press Save." **Nothing is saved before Save; Cancel throws it away.** The course
+remembers which course of the service it is, and where it lies, only when it plainly is that course: something
+was taken from it, or nothing differs at all. "Take nothing" leaves no trace, so a wrong tap in the list is not
+remembered. A course with another number of holes at the service cannot be laid beside his; the page says so and
+nothing is taken or remembered. Rounds already played keep their own card.
+
+Rules: `CourseCheck.swift` (tests in `MapHolesTests`). Screens: `CourseCheckPage` in `CourseFinder.swift`.
+Screen test: `testCheckingACourseAgainstTheInternet` (Change → check → a course → a switch → Take → Save).

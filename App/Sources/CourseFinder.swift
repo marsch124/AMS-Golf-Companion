@@ -4,12 +4,17 @@ import GolfCore
 // A course from the internet (orange, since 0.4): "Find the course on the internet" in the editor of a NEW course.
 // It searches the course service by name, shows the course found with its tees, and fills the editor with it —
 // like the photo of a card, it saves nothing itself: he checks the page and presses Save, and Cancel throws it away.
+// Since 0.5 the same search also checks a course he already has ("Check against the internet"): the course found is
+// laid beside his, every number that differs gets a switch, and what he switches on is taken into the editor.
 
 /// The button in the course editor, and the line that says how much came in.
 struct CourseFinderSection: View {
     @Binding var course: Course
     @Binding var holes: [Hole]
     @Binding var teeID: String
+    /// false = a new course is found and fills the page. true = the course on the page is checked against the
+    /// service's, and what he switches on is taken (since 0.5).
+    var checking = false
     /// Called when a course has filled the page (the editor then drops what a photo said before).
     var filled: () -> Void = {}
     @EnvironmentObject private var store: Store
@@ -24,23 +29,44 @@ struct CourseFinderSection: View {
                 // A number still being typed is handed over first; left open it would overwrite what comes in.
                 Keyboard.endEditing()
                 finding = true
-            } label: { Label("Find the course on the internet", systemImage: "globe") }
+            } label: { Label(checking ? "Check against the internet" : "Find the course on the internet", systemImage: "globe") }
                 .buttonStyle(TintButtonStyle(colour: Theme.courses))
-                .accessibilityIdentifier("editor-find")
+                .accessibilityIdentifier(checking ? "editor-check" : "editor-find")
             if let said {
                 Card(wash: Theme.courses) {
                     Text(said).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.courses, scheme))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("editor-find-result")
+                .accessibilityIdentifier(checking ? "editor-check-result" : "editor-find-result")
             }
         }
-        .sheet(isPresented: $finding) { CourseFinderSheet(typed: course.name) { use($0) } }
-        .onAppear {
-            // Pictures: `-sheet find` opens the search at once.
-            if store.isTestRun, !opened, PictureArgs.sheet == "find" { opened = true; finding = true }
+        .sheet(isPresented: $finding) {
+            if checking { CourseFinderSheet(typed: course.name, check: mine) { _ in } took: { took($0, $1) } }
+            else { CourseFinderSheet(typed: course.name) { use($0) } }
         }
+        .onAppear {
+            // Pictures: `-sheet find` (a new course) and `-sheet check` (one he has) open the search at once.
+            if store.isTestRun, !opened, PictureArgs.sheet == (checking ? "check" : "find") { opened = true; finding = true }
+        }
+    }
+
+    /// The course as the page has it now: what is laid beside the service's.
+    private var mine: Course {
+        var c = course
+        c.holes = Array(holes.prefix(course.holeCount))
+        return c
+    }
+
+    /// What he switched on is taken into the page. Nothing is saved before Save.
+    private func took(_ c: Course, _ line: String) {
+        Keyboard.endEditing()
+        course.tees = c.tees
+        course.clubPage = c.clubPage; course.serviceID = c.serviceID; course.spot = c.spot
+        for h in c.holes { if let i = holes.firstIndex(where: { $0.number == h.number }) { holes[i] = h } }
+        if course.tee(teeID) == nil { teeID = course.tees.first?.id ?? teeID }
+        said = line
+        filled()
     }
 
     private func use(_ f: CourseSearch.Filled) {
@@ -55,6 +81,11 @@ struct CourseFinderSection: View {
         course.tees = f.tees
         holes = (1...18).map { n in f.holes.first { $0.number == n } ?? Hole(number: n) }
         teeID = f.tees.first?.id ?? teeID
+        // The club's page (a typed one stays when the service has none), which course of the service this is,
+        // and where it lies.
+        if !f.page.isEmpty { course.clubPage = f.page }
+        course.serviceID = f.serviceID; course.spot = f.spot
+        course.layoutCredit = ""
         said = f.sentence(replaced: had)
         filled()
     }
@@ -63,7 +94,11 @@ struct CourseFinderSection: View {
 /// The search: a name, the courses found, and — after a tap on one — the course with its tees. Cancel closes it.
 struct CourseFinderSheet: View {
     let typed: String
+    /// The course being checked (since 0.5); nil = a new course is being found.
+    let check: Course?
     let use: (CourseSearch.Filled) -> Void
+    /// Check: the course with what was switched on taken, and the line for the editor.
+    let took: (Course, String) -> Void
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
@@ -97,8 +132,8 @@ struct CourseFinderSheet: View {
     @State private var toTop = 0
     @FocusState private var typing: Bool
 
-    init(typed: String, use: @escaping (CourseSearch.Filled) -> Void) {
-        self.typed = typed; self.use = use
+    init(typed: String, check: Course? = nil, use: @escaping (CourseSearch.Filled) -> Void, took: @escaping (Course, String) -> Void = { _, _ in }) {
+        self.typed = typed; self.check = check; self.use = use; self.took = took
         _words = State(initialValue: typed.trimmingCharacters(in: .whitespaces))
     }
 
@@ -167,10 +202,21 @@ struct CourseFinderSheet: View {
                     }
                     .screenID("find-key-coming")
                 }
+                if opening != nil, results == nil {
+                    // A course that was found here before is fetched straight away, without a search.
+                    Card {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("Fetching the course …").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("find-opening")
+                }
                 if let results {
                     if results.isEmpty {
                         Card {
-                            Text("No course found for “\(searched)”. Try one word of the club's name. The service does not have every course: one it lacks is typed, or read from the card's photo.")
+                            Text("No course found for “\(searched)”. Try one word of the club's name. The service does not have every course" + (check == nil ? ": one it lacks is typed, or read from the card's photo." : "."))
                                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityIdentifier("find-none")
@@ -183,7 +229,7 @@ struct CourseFinderSheet: View {
                 Text("Looked up at \(CourseSearch.service). Only the words you type, the course you tap and the key go there.")
                     .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.leading, 4)
             }
-            .navigationTitle("Find a course")
+            .navigationTitle(check == nil ? "Find a course" : "Check a course")
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -191,7 +237,10 @@ struct CourseFinderSheet: View {
                 }
             }
             .navigationDestination(isPresented: Binding(get: { detail != nil }, set: { if !$0 { detail = nil } })) {
-                if let detail { FoundCoursePage(detail: detail) { use($0); dismiss() } }
+                if let detail {
+                    if let check { CourseCheckPage(mine: check, detail: detail) { took($0, $1); dismiss() } }
+                    else { FoundCoursePage(detail: detail) { use($0); dismiss() } }
+                }
             }
             .navigationDestination(isPresented: $settingKey) {
                 CourseKeyPage {
@@ -218,10 +267,10 @@ struct CourseFinderSheet: View {
             if store.isTestRun, let show = LaunchArg.value("-find"), show != "nokey" {
                 if words.isEmpty { words = "Birch" }
                 search()
-                if show == "course" || show == "use" {
+                if show == "course" || show == "use" || show == "check" {
                     // Waits for the answer itself, not for a guessed time (a window behind others runs slowly).
                     for _ in 0..<60 where results == nil { try? await Task.sleep(nanoseconds: 100_000_000) }
-                    if let first = results?.first { open(first) }
+                    if let first = results?.first { open(first.id, from: first) }
                     for _ in 0..<60 where detail == nil { try? await Task.sleep(nanoseconds: 100_000_000) }
                 }
                 if show == "use", let d = detail, let f = CourseSearch.fill(d, who: d.first) {
@@ -229,12 +278,15 @@ struct CourseFinderSheet: View {
                     try? await Task.sleep(nanoseconds: 600_000_000)
                     use(f); dismiss()
                 }
+            } else if let check, CourseSearch.isID(check.serviceID), case .key = key {
+                // This course was found or checked here before: its one question is asked at once.
+                open(check.serviceID, from: nil)
             } else if !needsKey { typing = true }
         }
     }
 
     private func row(_ r: CourseSearch.Found) -> some View {
-        Button { open(r) } label: {
+        Button { open(r.id, from: r) } label: {
             Card {
                 HStack(spacing: 8) {
                     IconBadge(symbol: "map.fill", colour: Theme.courses, size: 34)
@@ -319,14 +371,18 @@ struct CourseFinderSheet: View {
         }
     }
 
-    private func open(_ r: CourseSearch.Found) {
+    /// Fetches one course. `r` = the line of the list it was tapped on (nil when the course is known by its id).
+    private func open(_ id: String, from r: CourseSearch.Found?) {
         guard opening == nil, !busy, case .key(let k) = key else { return }
-        opening = r.id; problem = nil
+        opening = id; problem = nil
         fetching = Task {
             do {
-                let found = try await CourseService.course(r.id, key: k, sample: store.isTestRun)
+                var found = try await CourseService.course(id, key: k, sample: store.isTestRun)
                 // Dropped (a new search, or the page closed): `opening` is no longer this task's to change.
                 guard !Task.isCancelled else { return }
+                // The club's page and the place stand on the list's line; the course itself may come without.
+                if found.found.page.isEmpty, let page = r?.page { found.found.page = page }
+                if found.found.spot == nil { found.found.spot = r?.spot }
                 detail = found
             } catch {
                 guard !Task.isCancelled else { return }
@@ -445,6 +501,111 @@ struct FoundCoursePage: View {
             }
         }
         .padding(.vertical, header ? 6 : 8)
+    }
+}
+
+/// "What differs" (since 0.5): the course he has, laid beside the same course at the service. Every number that
+/// differs is one line with a switch; what fills a gap is switched on from the start, what would replace a number of
+/// his is not. The button takes what is switched on into the editor — nothing is saved before Save there.
+struct CourseCheckPage: View {
+    let mine: Course
+    let detail: CourseSearch.Detail
+    /// The course with the changes taken, and the line for the editor.
+    let take: (Course, String) -> Void
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dismiss) private var dismiss
+    @State private var who: CourseSearch.Who
+    @State private var on: Set<String>
+    /// Worked out once for each list, so a tee keeps its id from this page to the editor.
+    private let filled: [CourseSearch.Who: CourseSearch.Filled]
+
+    init(mine: Course, detail: CourseSearch.Detail, take: @escaping (Course, String) -> Void) {
+        self.mine = mine; self.detail = detail; self.take = take
+        var f: [CourseSearch.Who: CourseSearch.Filled] = [:]
+        for w in CourseSearch.Who.allCases { f[w] = CourseSearch.fill(detail, who: w) }
+        filled = f
+        let side = CourseCheck.side(of: detail, for: mine)
+        _who = State(initialValue: side)
+        _on = State(initialValue: Set(f[side].map { CourseCheck.compare(mine, with: $0).changes.filter(\.fillsGap).map(\.id) } ?? []))
+    }
+
+    var body: some View {
+        let f = filled[who]
+        let report = f.map { CourseCheck.compare(mine, with: $0) }
+        Page {
+            Card(wash: Theme.courses) {
+                HStack(spacing: 8) {
+                    IconBadge(symbol: "globe", colour: Theme.courses, size: 40)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(detail.found.title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("check-name")
+                        Text("at \(CourseSearch.service), beside your \(mine.name.isEmpty ? "course" : mine.name)")
+                            .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            if !detail.men.isEmpty, !detail.ladies.isEmpty {
+                HStack(spacing: Theme.gap) {
+                    ForEach(CourseSearch.Who.allCases) { w in
+                        ChoiceButton(title: w.title, symbol: nil, chosen: who == w, colour: Theme.courses, id: "check-\(w.rawValue)") { who = w }
+                    }
+                }
+            }
+            if let f, let report {
+                Card(wash: Theme.courses) {
+                    Text(report.headline).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.courses, scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("check-headline")
+                ForEach(report.changes) { change in
+                    Card {
+                        Toggle(isOn: Binding(get: { on.contains(change.id) }, set: { if $0 { on.insert(change.id) } else { on.remove(change.id) } })) {
+                            Text(change.text).font(.body).fixedSize(horizontal: false, vertical: true)
+                        }
+                        // A switch on the Mac too: there the system would draw a tick box, and the tick means
+                        // "fairway hit" in this app and nothing else.
+                        .toggleStyle(.switch)
+                        .tint(Theme.courses)
+                        .accessibilityIdentifier("check-change-\(change.id)")
+                    }
+                }
+                if !report.notThere.isEmpty {
+                    Text("Not at the service: \(report.notThere.joined(separator: ", ")). \(report.notThere.count == 1 ? "It stays" : "They stay") as \(report.notThere.count == 1 ? "it is" : "they are").")
+                        .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.leading, 4)
+                        .accessibilityIdentifier("check-not-there")
+                }
+                let chosen = on.intersection(report.changes.map(\.id))
+                Button {
+                    take(CourseCheck.take(chosen, of: f, into: mine), report.changes.isEmpty ? report.headline : CourseCheck.sentence(taken: chosen.count))
+                } label: {
+                    Label(report.changes.isEmpty ? "Back to the course" : (chosen.isEmpty ? "Take nothing" : "Take \(count(chosen.count, "change"))"), systemImage: "map.fill")
+                }
+                .buttonStyle(MainButtonStyle(colour: Theme.courses)).accessibilityIdentifier("check-take")
+                Text("Switched on = taken into the page behind this one. What fills a gap is on already; what would replace a number of yours is off. Nothing is saved until you press Save there. The service's data can hold mistakes: the club's card decides.")
+                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.leading, 4)
+            } else {
+                Card(wash: Theme.courses) {
+                    Text("The service has no \(who == .men ? "men's" : "ladies'") tee with 9 or 18 holes for this course, so there is nothing to lay beside yours.")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.courses, scheme)).fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("check-unusable")
+            }
+        }
+        .navigationTitle("What differs")
+        .inlineTitle()
+        #if os(macOS)
+        // The Mac's Cancel and Escape: one page back, to the list. (The iPhone has the back arrow.)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("check-cancel")
+            }
+        }
+        #endif
+        // The other list is another comparison: its own gaps are switched on, nothing is carried over.
+        .onChange(of: who) { _, w in
+            on = Set(filled[w].map { CourseCheck.compare(mine, with: $0).changes.filter(\.fillsGap).map(\.id) } ?? [])
+        }
+        .screenID("check-screen")
     }
 }
 
@@ -653,6 +814,14 @@ struct FinderLineView: View {
 }
 
 extension View {
+    /// A web address is typed on the keyboard made for it (iPhone and iPad).
+    func webAddressKeys() -> some View {
+        #if os(iOS)
+        return keyboardType(.URL)
+        #else
+        return self
+        #endif
+    }
     /// A name or a key is typed as it is: no corrections; a key also without capitals put in.
     func plainTyping(capitals: Bool = true) -> some View {
         #if os(iOS)

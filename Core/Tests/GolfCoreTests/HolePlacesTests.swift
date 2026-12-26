@@ -120,7 +120,7 @@ final class HolePlacesTests: XCTestCase {
         let picked = RoundHole(number: 3, par: 4, strokes: 7, pickedUp: true)
         XCTAssertEqual(try JSONDecoder.app.decode(RoundHole.self, from: JSONEncoder.app.encode(picked)), picked)
         // New stored fields: the format went up, so an app from before says "needs update" and never writes over it.
-        XCTAssertEqual(GolfData.currentFormat, 2)
+        XCTAssertEqual(GolfData.currentFormat, 3)
         XCTAssertFalse(Spot(lat: 0, lon: 0).isValid); XCTAssertFalse(Spot(lat: 95, lon: 10).isValid)
     }
 

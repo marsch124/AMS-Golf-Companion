@@ -5,7 +5,7 @@ import Foundation
 // 0.1 has words and signs only; pictures of the real screens follow (they are paused for every app until 31 Dec 2026).
 
 public enum Guide {
-    public static let appVersion = "0.4"
+    public static let appVersion = "0.5"
 
     /// One mark or colour with its meaning in a few plain words.
     public struct Sign: Sendable, Equatable, Identifiable {
@@ -58,7 +58,7 @@ public enum Guide {
         Part(id: "picture", title: "The hole's picture", symbol: "location.fill", hex: Hex.play, lines: [
             "Under the numbers is a satellite picture of the hole, with a white line from tee to green.",
             "Tap it to see it bigger; there you can move and pinch it.",
-            "On iPhone and iPad, \"Show my distance\" gives the metres from where you stand to the middle of the green.",
+            "\"Show my distance\" (iPhone, iPad): the metres to the green's middle; front and back where its edge is known.",
             "Your own note for the hole shows at the top every time you play it; tap it to change it.",
             "A hole that is not on the map yet says so; \"Place the holes\" puts it there.",
         ]),
@@ -92,8 +92,15 @@ public enum Guide {
             "Each course has its tees with course rating and slope, and every hole with par, index and length.",
             "\"Add a course\" finds it on the internet by name, reads its card from a photo, or lets you type it.",
             "Check what came in against the card; nothing is saved until you press Save.",
-            "\"Place the holes on the map\": tap each hole's tee and green once on the satellite picture.",
+            "\"Place the holes on the map\": fetch them from OpenStreetMap, or tap each tee and green on the picture.",
             "Strokes need a tee with its rating and every hole with its own index; a round needs every hole's par.",
+        ]),
+        Part(id: "internet", title: "Courses and the internet", symbol: "globe", hex: Hex.courses, lines: [
+            "A course found on the internet gets its holes on the map from OpenStreetMap, where it is drawn there.",
+            "In \"Change this course\", \"Check against the internet\" shows what differs; you switch on what you take.",
+            "\"The club's page\" opens the club's own web page, where its card and slope table are.",
+            "Each tee can have the rating and slope of each nine: nine holes then get their exact strokes.",
+            "Without them, a round of nine holes gets half of the 18-hole figure.",
         ]),
         Part(id: "handicap", title: "Your handicap", symbol: "person.text.rectangle.fill", hex: Hex.handicap, lines: [
             "You type your handicap from Min Golf in Settings, with the day you read it.",
@@ -119,7 +126,8 @@ public enum Guide {
         Sign(id: "fairway-right", symbol: "arrow.up.right", hex: Hex.play, name: "Arrow up and right", meaning: "Your tee shot ended right of the fairway."),
         Sign(id: "picked-up", symbol: "hand.raised.fill", hex: Hex.play, name: "Raised hand", meaning: "Picked up: the hole was not played out and gives no points."),
         Sign(id: "hole-line", symbol: "line.diagonal", hex: Hex.play, name: "White line", meaning: "On a hole's picture: the way from the tee to the green; the white dots are its two ends."),
-        Sign(id: "where", symbol: "location.fill", hex: Hex.play, name: "Arrow head, and the blue dot", meaning: "Where you stand, and the metres from there to the middle of the green."),
+        Sign(id: "green-edge", symbol: "circle", hex: Hex.play, name: "Thin white ring", meaning: "On a hole's picture: the edge of the green. Front and back are measured to it."),
+        Sign(id: "where", symbol: "location.fill", hex: Hex.play, name: "Arrow head, and the blue dot", meaning: "Where you stand, and the metres from there to the green: to its middle, and to its front and back where its edge is known."),
         Sign(id: "note", symbol: "note.text", hex: Hex.play, name: "Lined note", meaning: "Your own note: for a hole, or for a round."),
         Sign(id: "lock-card", symbol: "lock.iphone", hex: Hex.play, name: "Phone with a lock", meaning: "The Lock Screen card on iPhone and iPad: the hole and your strokes while it is locked."),
         Sign(id: "green", symbol: "figure.golf", hex: Hex.play, name: "Green", meaning: "Playing: starting a round, the hole screen, Next hole."),
@@ -129,12 +137,13 @@ public enum Guide {
         Sign(id: "pin", symbol: "mappin.and.ellipse", hex: Hex.courses, name: "Pin", meaning: "A place: where a course is, and placing its holes on the map."),
         Sign(id: "placed", symbol: "7.circle.fill", hex: Hex.courses, name: "Orange dot with a number", meaning: "On \"Place the holes\": a hole that is already on the map."),
         Sign(id: "bend", symbol: "circle.circle", hex: Hex.courses, name: "White dot in an orange ring", meaning: "On \"Place the holes\": a bend of the hole you tapped."),
+        Sign(id: "fetch", symbol: "square.and.arrow.down", hex: Hex.courses, name: "Arrow down into a box", meaning: "On \"Place the holes\": fetches the holes from OpenStreetMap."),
         Sign(id: "offline", symbol: "wifi.slash", hex: Hex.storage, name: "Crossed-out waves", meaning: "No internet: a hole's picture may stay empty and the course search cannot look; the line and the metres still work."),
         Sign(id: "read-card", symbol: "doc.viewfinder", hex: Hex.courses, name: "Page in a frame", meaning: "Reads a scorecard from a photo."),
-        Sign(id: "find", symbol: "globe", hex: Hex.courses, name: "Globe", meaning: "The course search: finds a new course on the internet; its key is in Settings."),
+        Sign(id: "find", symbol: "globe", hex: Hex.courses, name: "Globe", meaning: "The course search: finds a new course on the internet, or checks one you have against it; its key is in Settings."),
         Sign(id: "plum", symbol: "person.text.rectangle.fill", hex: Hex.handicap, name: "Plum", meaning: "Your handicap."),
         Sign(id: "brown", symbol: "questionmark.circle.fill", hex: Hex.rules, name: "Brown", meaning: "Rules help."),
-        Sign(id: "web", symbol: "safari.fill", hex: Hex.rules, name: "Compass", meaning: "Opens a page in your browser: an official rule, or the course service."),
+        Sign(id: "web", symbol: "safari.fill", hex: Hex.rules, name: "Compass", meaning: "Opens a page in your browser: an official rule, the course service, or a club's own page."),
         Sign(id: "notes", symbol: "tray.and.arrow.down.fill", hex: Hex.storage, name: "Tray with an arrow", meaning: "A round brought in from your notes: totals only."),
         Sign(id: "cloud", symbol: "icloud.fill", hex: Hex.storage, name: "Grey cloud", meaning: "A line about iCloud and saving."),
         Sign(id: "alarm", symbol: "exclamationmark.triangle.fill", hex: Hex.alarm, name: "Red triangle", meaning: "Something could not be saved, read or fetched."),

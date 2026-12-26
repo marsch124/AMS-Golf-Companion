@@ -45,6 +45,12 @@ struct HoleMap: View {
             Map(position: $position, interactionModes: interactive ? [.pan, .zoom, .rotate] : []) {
                 MapPolyline(coordinates: line.points.map(\.coordinate))
                     .stroke(.white, style: StrokeStyle(lineWidth: interactive ? 4 : 3, lineCap: .round, lineJoin: .round))
+                // The green's edge, where it is known: front and back are measured to this ring.
+                if line.greenShape.count >= 3 {
+                    MapPolygon(coordinates: line.greenShape.map(\.coordinate))
+                        .foregroundStyle(.clear)
+                        .stroke(.white, lineWidth: interactive ? 2 : 1.5)
+                }
                 Annotation("Tee", coordinate: line.tee.coordinate, anchor: .bottom) { end("Tee") }
                     .annotationTitles(.hidden)
                 Annotation("Green", coordinate: line.green.coordinate, anchor: .bottom) { end("Green") }
@@ -121,9 +127,9 @@ struct DistancePill: View {
     }
 
     private var text: String {
-        if let f = Whereabouts.testFraction { return GreenDistance.line(here: HoleMap.along(line, f), green: line.green) }
+        if let f = Whereabouts.testFraction { return GreenDistance.line(here: HoleMap.along(line, f), green: line.green, shape: line.greenShape) }
         guard let here = where_.here else { return "Finding where you stand…" }
-        return GreenDistance.line(here: here, green: line.green, accuracy: where_.accuracy)
+        return GreenDistance.line(here: here, green: line.green, accuracy: where_.accuracy, shape: line.greenShape)
     }
 
     private func openSettings() {

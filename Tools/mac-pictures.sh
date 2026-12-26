@@ -57,5 +57,10 @@ shot 58-filled -look:light -noRound -open:courses -sheet:find -find:use
 shot 59-nokey -look:dark -noRound -open:courses -sheet:find -find:nokey
 shot 60-failed -look:light -noRound -open:courses -sheet:find -find:used
 shot 61-offline -look:dark -noRound -open:courses -sheet:find -find:offline
+# 0.5: a course checked against the internet, the editor with the club's page and each nine's rating, the holes
+# fetched from OpenStreetMap (an invented answer, never the internet).
+shot 62-check -look:light -open:course -sheet:check -find:check
+shot 63-filled-map -look:dark -noRound -open:courses -sheet:find -find:use
+shot 64-place-fetch -look:dark -noPlaces -open:course -sheet:place
 kill $CAF 2>/dev/null || true
 ls "$OUT" | wc -l

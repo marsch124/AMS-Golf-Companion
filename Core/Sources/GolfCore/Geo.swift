@@ -39,12 +39,81 @@ public enum Geo {
 
     /// "148 m" — whole metres.
     public static func text(metres: Double) -> String { "\(Int(metres.rounded())) m" }
+
+    /// Is the place inside a closed shape (given point by point round it; the first point need not come again)?
+    public static func inside(_ p: Spot, _ shape: [Spot]) -> Bool {
+        guard shape.count >= 3 else { return false }
+        var isIn = false
+        var j = shape.count - 1
+        for i in shape.indices {
+            let a = shape[i], b = shape[j]
+            if (a.lat > p.lat) != (b.lat > p.lat), p.lon < (b.lon - a.lon) * (p.lat - a.lat) / (b.lat - a.lat) + a.lon { isIn.toggle() }
+            j = i
+        }
+        return isIn
+    }
+
+    /// The middle of a closed shape: the centre of its area. nil when it has fewer than three points or no area.
+    public static func middle(of shape: [Spot]) -> Spot? {
+        guard shape.count >= 3, let first = shape.first else { return nil }
+        let pts = shape.map { offset($0, from: first) }
+        var area = 0.0, cx = 0.0, cy = 0.0
+        for i in pts.indices {
+            let a = pts[i], b = pts[(i + 1) % pts.count]
+            let cross = a.east * b.north - b.east * a.north
+            area += cross; cx += (a.east + b.east) * cross; cy += (a.north + b.north) * cross
+        }
+        guard abs(area) > 1 else { return nil }
+        return moved(first, east: cx / (3 * area), north: cy / (3 * area))
+    }
+
+    /// Metres from a place to the nearest point of a shape's edge.
+    static func metresToEdge(_ p: Spot, _ shape: [Spot]) -> Double {
+        guard shape.count >= 2 else { return shape.first.map { metres(p, $0) } ?? .infinity }
+        var least = Double.infinity
+        for i in shape.indices {
+            let a = offset(shape[i], from: p), b = offset(shape[(i + 1) % shape.count], from: p)
+            let dx = b.east - a.east, dy = b.north - a.north, len = dx * dx + dy * dy
+            let t = len == 0 ? 0 : max(0, min(1, -(a.east * dx + a.north * dy) / len))
+            least = min(least, ((a.east + t * dx) * (a.east + t * dx) + (a.north + t * dy) * (a.north + t * dy)).squareRoot())
+        }
+        return least
+    }
+}
+
+/// How far it is to the front and to the back of a green whose edge is known (since 0.5).
+public enum GreenEnds {
+    /// Along the straight line from where the player stands to the middle of the green: the metres to where that
+    /// line first meets the green's edge (the front) and to where it leaves it again (the back).
+    /// nil when the edge is not known, when the player stands on the green, or when the line does not cross it
+    /// the way a green is crossed (the middle must lie between the two).
+    public static func frontBack(here: Spot, green: Spot, shape: [Spot]) -> (front: Double, back: Double)? {
+        guard shape.count >= 3, !Geo.inside(here, shape) else { return nil }
+        let g = Geo.offset(green, from: here)
+        let whole = (g.east * g.east + g.north * g.north).squareRoot()
+        guard whole > 1 else { return nil }
+        let ux = g.east / whole, uy = g.north / whole
+        var hits: [Double] = []
+        for i in shape.indices {
+            let a = Geo.offset(shape[i], from: here), b = Geo.offset(shape[(i + 1) % shape.count], from: here)
+            let ex = b.east - a.east, ey = b.north - a.north
+            let det = ex * uy - ey * ux
+            guard abs(det) > 1e-9 else { continue }
+            // here + t·u = a + s·e
+            let t = (ex * a.north - ey * a.east) / det, s = (ux * a.north - uy * a.east) / det
+            if t > 0, s >= 0, s <= 1 { hits.append(t) }
+        }
+        guard let front = hits.min(), let back = hits.max(), back - front > 1, front <= whole + 0.5, back >= whole - 0.5 else { return nil }
+        return (front, back)
+    }
 }
 
 /// One hole as a line on the map: the tee, the points where it turns, the green.
 public struct HoleLine: Equatable, Sendable {
     /// Tee first, green last.
     public let points: [Spot]
+    /// The green's edge, when the hole has one (drawn round the green, and the front and the back are measured to it).
+    public let greenShape: [Spot]
     public var tee: Spot { points[0] }
     public var green: Spot { points[points.count - 1] }
 
@@ -52,6 +121,9 @@ public struct HoleLine: Equatable, Sendable {
     public init?(_ hole: Hole) {
         guard let tee = hole.tee, let green = hole.green, tee.isValid, green.isValid, tee != green else { return nil }
         points = [tee] + HoleLine.inOrder(hole.bends.filter(\.isValid), tee: tee, green: green) + [green]
+        // An edge only counts when the green lies inside it: after the green was moved by hand it does not.
+        let shape = hole.greenShape.filter(\.isValid)
+        greenShape = shape.count >= 3 && Geo.inside(green, shape) ? shape : []
     }
 
     /// The bends in playing order, whatever order they were tapped in: sorted by how far along the way from tee
@@ -130,12 +202,21 @@ public enum GreenDistance {
     public static func usable(accuracy: Double) -> Bool { accuracy >= 0 && accuracy <= useless }
 
     /// "148 m to the middle of the green", "About 150 m to the middle of the green" when the position is rough,
-    /// "You are not at this hole" from far away.
-    public static func line(here: Spot, green: Spot, accuracy: Double? = nil) -> String {
+    /// "You are not at this hole" from far away. With the green's edge (`shape`, since 0.5) and a good position:
+    /// "Front 139 · Middle 148 · Back 157 m".
+    public static func line(here: Spot, green: Spot, accuracy: Double? = nil, shape: [Spot] = []) -> String {
         let metres = Geo.metres(here, green)
         guard metres <= farthest else { return "You are not at this hole" }
-        guard let accuracy, accuracy > sure else { return "\(Geo.text(metres: metres)) to the middle of the green" }
-        // A rough position: the nearest ten, and the word "about".
-        return "About \(Geo.text(metres: (metres / 10).rounded() * 10)) to the middle of the green"
+        if let accuracy, accuracy > sure {
+            // A rough position: the nearest ten, and the word "about". Front and back would only pretend.
+            return "About \(Geo.text(metres: (metres / 10).rounded() * 10)) to the middle of the green"
+        }
+        if let ends = GreenEnds.frontBack(here: here, green: green, shape: shape) {
+            let middle = Int(metres.rounded())
+            // Never out of order after rounding.
+            let front = min(middle, Int(ends.front.rounded())), back = max(middle, Int(ends.back.rounded()))
+            return "Front \(front) · Middle \(middle) · Back \(back) m"
+        }
+        return "\(Geo.text(metres: metres)) to the middle of the green"
     }
 }

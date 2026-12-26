@@ -13,6 +13,31 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.5", date: "26 Dec 2026", new: [
+            "Holes on the map by themselves: a course you take from the internet now gets its tees, greens and bends from OpenStreetMap, where the course is drawn there. The page says, for example, \"From OpenStreetMap: 18 of 18 holes placed.\" No tapping 18 holes — but look at them once on \"Place the holes\": a map drawn by many hands can be wrong.",
+            "For a course you already have: \"Place the holes on the map\" has the new button \"Fetch the holes from OpenStreetMap\". Move the picture onto the course first (Find does it by the course's name), then tap the button. Look at the holes, then Save.",
+            "A hole you placed yourself stays where it is: only holes that are not on the map yet are placed. A hole placed by hand gets the edge of its green, when its green lies on the one drawn there.",
+            "A neighbouring course is kept out: the holes on the map must fit the course's card, and a hole that clearly belongs to the course beside is not taken for a hole of yours that is not drawn. When the pars do not fit, or two courses lie side by side and the map has too few pars to tell them apart, nothing is placed and the page says why.",
+            "Save pressed while the app still looks for the holes asks first: \"Save now\" or \"Wait\".",
+            "Not every course is drawn on OpenStreetMap. When yours is not, the page says so, and its holes are tapped as before.",
+            "Only the course's place, to about a hundred metres, is sent to OpenStreetMap's service — never where you stand, no round, no handicap. It needs no key and no account. The course page names \"OpenStreetMap contributors\" for the places.",
+            "Metres to the front and back of the green: where OpenStreetMap has the green's edge, the hole's picture reads, for example, \"Front 139 · Middle 148 · Back 157 m\", and the edge is drawn as a thin white ring. Front is the edge nearest to you on your line to the middle of the green; back is the far edge on that line.",
+            "Without a known edge, or while your position is rough, the picture gives the metres to the middle, as before. A green you move by hand loses its edge, because the edge no longer belongs to it.",
+            "The club's page one tap away: a course has the new field \"Club's web page\". The course search fills it when it knows the club's page (it does for some clubs, not all). You can also type or paste any address — the page with the club's scorecard, for example. The course page then has the button \"The club's page\", which opens it in your browser.",
+            "Right strokes on nine holes: on an 18-hole course each tee has four new fields — rating and slope of holes 1–9, and rating and slope of holes 10–18 — typed from the club's slope table for nine holes. With them a round of nine holes gets its strokes as the handicap rules count them; without them it gets half of the 18-hole figure, as before.",
+            "When the course search has the rating of each nine, it fills those fields. It has them for few courses; the club's table is the sure place.",
+            "Check a course against the internet: \"Change this course\" has the new button \"Check against the internet\". Tap the course in the list. The page \"What differs\" shows every difference on one line with a switch: a par, an index, a tee's rating and slope, its metres, a tee you do not have, the club's page.",
+            "What fills a gap is switched on from the start; what would replace a number of yours is off. \"Take 2 changes\" puts what is switched on into the course's page. Nothing is saved until you press Save there; Cancel throws it away. Rounds already played keep their own card.",
+            "A course you took something from is remembered: the next check fetches it at once and costs one of the day's 35 questions instead of two. A look that takes nothing is not remembered.",
+            "How it works has a new part, \"Courses and the internet\". Signs in this app has two new signs — the arrow down into a box (fetches the holes from OpenStreetMap) and the thin white ring (the edge of a green) — and the arrow head, the globe and the compass say what they now also stand for.",
+        ], changed: [
+            "The distance on a hole's picture has three figures where the green's edge is known. The middle one is the figure it always had.",
+            "The course page lists the rating and slope of each nine under the tees, for the tees that have them.",
+            "\"Place the holes\" opens at the course's place when the course service named it.",
+            "The course search no longer leaves out the ratings of each nine, as 0.4 did: the page now has fields that show them.",
+            "The app's data has a new form for what 0.5 added (the green's edge, the club's page, the course's place). Update the app on every device: once one of these is saved, a device still on 0.4 shows your data but changes nothing until it is updated, and says so. Opening 0.5 alone does not shut a 0.4 device out.",
+            "On \"Place the holes\", Cancel now asks about \"what you changed on this page\", because holes can also come from OpenStreetMap.",
+        ], fixed: []),
         ChangeEntry(version: "0.4", date: "26 Dec 2026", new: [
             "A new course from the internet: in Courses, \"Add a course\" now has \"Find the course on the internet\". Type the club's name (one word is enough), tap Search, and tap your course in the list.",
             "The course found shows its tees with course rating, slope and metres. When the service has men's and ladies' tees, you choose which list to take.",

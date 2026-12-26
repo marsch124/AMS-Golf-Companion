@@ -24,6 +24,13 @@ public extension GolfData {
         for (i, line) in GolfData.sampleLines.enumerated() where i < birch.holes.count && line.count >= 2 {
             let spots = line.map { Spot(lat: $0.0, lon: $0.1) }
             birch.holes[i].tee = spots.first; birch.holes[i].green = spots.last; birch.holes[i].bends = Array(spots.dropFirst().dropLast())
+            // An invented edge round each green (a ring of 11 metres), so the pictures show front and back.
+            if let green = spots.last {
+                birch.holes[i].greenShape = (0..<14).map { k in
+                    let a = Double(k) / 14 * 2 * Double.pi
+                    return Geo.moved(green, east: 11 * cos(a), north: 11 * sin(a))
+                }
+            }
         }
         // The player's own note on one hole (the one the sample round in progress stands on).
         birch.holes[13].note = "Aim left of the big bunker. The green runs away at the back."

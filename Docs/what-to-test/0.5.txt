@@ -1,0 +1,24 @@
+AMS Golf Companion 0.5 — iPhone and iPad
+
+FIRST: update the app on every device. Once 0.5 has saved something new (a green's edge, a club's page), a device still on 0.4 shows the data but changes nothing until it is updated.
+
+NEW 1 — Holes on the map by themselves.
+A course you already have: Courses → the course → "Place the holes on the map" → wait until the picture shows the course (or tap Find) → "Fetch the holes from OpenStreetMap" → look at the holes → Save.
+A new course from the internet gets its holes by itself after "Use this course".
+A hole you placed yourself stays, and gets the edge of its green. Not every course is drawn on OpenStreetMap: then the page says so.
+
+NEW 2 — Front and back of the green.
+On a hole whose green came from OpenStreetMap, the picture reads for example "Front 139 · Middle 148 · Back 157 m", and the green has a thin white ring.
+
+NEW 3 — The club's page.
+Courses → a course → Change this course: the field "Club's web page". Paste the address of the club's scorecard page, Save. The course page then has the button "The club's page".
+
+NEW 4 — Right strokes on nine holes.
+Change this course: each tee of an 18-hole course has four new fields — rating and slope of holes 1–9 and of holes 10–18, from the club's slope table for nine holes. A round of nine holes then gets its exact strokes.
+
+NEW 5 — Check a course against the internet.
+Change this course → "Check against the internet" → tap the course. "What differs" lists each difference with a switch. Switch on what you want, "Take …", then Save.
+
+Please tell me: were the holes placed right? Do front and back look right on the course? Did the check show anything wrong?
+
+Not in this version yet: strokes from the Garmin watch.

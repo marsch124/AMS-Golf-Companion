@@ -196,7 +196,7 @@ final class Store: ObservableObject {
             if args.contains("-noPlaces") {
                 for c in data.courses.indices {
                     data.courses[c].layoutCredit = ""
-                    for h in data.courses[c].holes.indices { data.courses[c].holes[h].tee = nil; data.courses[c].holes[h].green = nil; data.courses[c].holes[h].bends = [] }
+                    for h in data.courses[c].holes.indices { data.courses[c].holes[h].tee = nil; data.courses[c].holes[h].green = nil; data.courses[c].holes[h].bends = []; data.courses[c].holes[h].greenShape = [] }
                 }
             }
             if args.contains("-oldHandicap") { for i in data.handicaps.indices { data.handicaps[i].day = Day.adding(data.handicaps[i].day, days: -90) ?? data.handicaps[i].day } }
@@ -799,17 +799,19 @@ final class Store: ObservableObject {
     /// Where the holes of a course lie on the map, as set on "Place the holes". Only the places change: anything
     /// else changed meanwhile (on another device) stays.
     @discardableResult
-    func savePlaces(course id: String, _ holes: [Hole]) -> Bool {
+    /// `credit`: who places on this page came from when they were fetched, not tapped ("OpenStreetMap contributors").
+    func savePlaces(course id: String, _ holes: [Hole], credit: String? = nil) -> Bool {
         guard !refusesChanges(), var course = data.course(id) else { return false }
         var changed = false
         for h in holes {
             guard let i = course.holes.firstIndex(where: { $0.number == h.number }) else { continue }
-            if course.holes[i].tee != h.tee || course.holes[i].green != h.green || course.holes[i].bends != h.bends {
-                course.holes[i].tee = h.tee; course.holes[i].green = h.green; course.holes[i].bends = h.bends
+            if course.holes[i].tee != h.tee || course.holes[i].green != h.green || course.holes[i].bends != h.bends || course.holes[i].greenShape != h.greenShape {
+                course.holes[i].tee = h.tee; course.holes[i].green = h.green; course.holes[i].bends = h.bends; course.holes[i].greenShape = h.greenShape
                 changed = true
             }
         }
         guard changed else { return true }
+        if let credit, course.layoutCredit.isEmpty { course.layoutCredit = credit }
         // Once no place is left, nobody is owed a credit for them.
         if course.holesPlaced == 0 { course.layoutCredit = "" }
         save(course, in: \.courses); flushSoon()
@@ -887,6 +889,7 @@ final class Store: ObservableObject {
             for i in course.holes.indices {
                 guard let h = now.hole(course.holes[i].number) else { continue }
                 course.holes[i].tee = h.tee; course.holes[i].green = h.green; course.holes[i].bends = h.bends; course.holes[i].note = h.note
+                course.holes[i].greenShape = h.greenShape
             }
             if course.holesPlaced == 0 { course.layoutCredit = "" }
         }

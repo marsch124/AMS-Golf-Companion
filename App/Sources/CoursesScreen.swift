@@ -88,6 +88,18 @@ struct CourseScreen: View {
                             }
                         }
                     }
+                    // The club's own page: its scorecard and slope table, one tap away (since 0.5).
+                    if let page = CourseSearch.page(c.clubPage), let url = URL(string: page) {
+                        Link(destination: url) {
+                            VStack(spacing: 0) {
+                                Label("The club's page", systemImage: "safari.fill")
+                                Text("Opens \(CourseSearch.pageHost(page)) in your browser").font(.footnote.weight(.regular)).opacity(0.85)
+                                    .lineLimit(1).minimumScaleFactor(0.7)
+                            }
+                        }
+                        .buttonStyle(TintButtonStyle(colour: Theme.courses, height: 50))
+                        .accessibilityIdentifier("course-page")
+                    }
                     if let missing = c.missing { NoticeLine(text: missing + " The course cannot be played until every hole has its par.") }
                     else if let problem = c.indexProblem { NoticeLine(text: problem + " Without every hole's index you get no strokes here.") }
                     PartHeading(text: "Tees", colour: Theme.courses).padding(.top, 4).padding(.leading, 4)
@@ -103,6 +115,11 @@ struct CourseScreen: View {
                     .accessibilityIdentifier("course-tees")
                     if c.tees.contains(where: { !$0.hasRating }) {
                         Text("A tee without course rating and slope gives no strokes.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
+                    }
+                    // Each nine's own rating and slope, for the tees that have them (since 0.5).
+                    if c.holeCount == 18, let nines = nineLines(c) {
+                        Text(nines).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.leading, 4)
+                            .accessibilityIdentifier("course-nines")
                     }
                     if !c.holes.isEmpty {
                         PartHeading(text: "Holes", colour: Theme.courses).padding(.top, 4).padding(.leading, 4)
@@ -153,7 +170,7 @@ struct CourseScreen: View {
                 .onAppear {
                     guard store.isTestRun, !opened else { return }
                     opened = true
-                    if PictureArgs.sheet == "editor" { changing = true }
+                    if PictureArgs.sheet == "editor" || PictureArgs.sheet == "check" { changing = true }
                     if PictureArgs.sheet == "place" { placing = true }
                 }
                 .confirmationDialog("Remove \(c.name)? Rounds played there stay, with their own card.", isPresented: $confirmRemove, titleVisibility: .visible) {
@@ -173,6 +190,18 @@ struct CourseScreen: View {
     }
 
     private func shownTee(_ c: Course) -> Tee? { c.tee(teeID) ?? c.tees.first }
+    /// "Nine holes — Yellow: holes 1–9 35.2 / 124, holes 10–18 34.9 / 126." nil when no tee has a nine's rating.
+    private func nineLines(_ c: Course) -> String? {
+        func both(_ r: Double?, _ s: Int?, _ what: String) -> String? {
+            guard let r, let s else { return nil }
+            return "\(what) \(CourseCheck.number(r)) / \(s)"
+        }
+        let lines = c.tees.compactMap { t -> String? in
+            let parts = [both(t.courseRating9, t.slope9, "holes 1–9"), both(t.courseRating9Back, t.slope9Back, "holes 10–18")].compactMap { $0 }
+            return parts.isEmpty ? nil : "\(t.name): " + parts.joined(separator: ", ")
+        }
+        return lines.isEmpty ? nil : "Rating and slope of nine holes — " + lines.joined(separator: "; ") + "."
+    }
     /// The tee's length as the sum of its holes, when every hole has one.
     private func length(_ c: Course, _ t: Tee) -> Int? {
         let all = c.holes.compactMap { $0.lengths[t.id] }

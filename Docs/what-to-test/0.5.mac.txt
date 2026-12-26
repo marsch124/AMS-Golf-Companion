@@ -1,0 +1,10 @@
+AMS Golf Companion 0.5 — Mac
+
+FIRST: update the app on every device (once 0.5 has saved something new, a device still on 0.4 only shows the data).
+
+NEW on the Mac:
+1. Courses → a course → "Place the holes on the map" → "Fetch the holes from OpenStreetMap" → Save. The holes come from OpenStreetMap, where the course is drawn there.
+2. Change this course: the field "Club's web page", and four new fields per tee for the rating and slope of each nine.
+3. Change this course → "Check against the internet": what differs at the course service, each with a switch.
+
+The distance to the green (front, middle, back) is on iPhone and iPad.

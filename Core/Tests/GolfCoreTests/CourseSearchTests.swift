@@ -49,10 +49,14 @@ final class CourseSearchTests: XCTestCase {
         XCTAssertEqual(f.holeCount, 18)
         XCTAssertEqual(f.tees.map(\.name), ["White", "Yellow", "Red"])
         XCTAssertEqual(f.leftOut, 1, "the nine-hole tee of an 18-hole course is not taken")
-        // White: rating and slope. Nothing the editor cannot show is taken: not the tee's own 18-hole par, not the
-        // service's ratings of each nine.
+        // White: rating and slope, and (since 0.5, the editor shows them) the service's ratings of each nine.
+        // Nothing the editor cannot show is taken: not the tee's own 18-hole par.
         XCTAssertEqual(f.tees[0].courseRating, 72.3); XCTAssertEqual(f.tees[0].slope, 133)
-        XCTAssertNil(f.tees[0].courseRating9); XCTAssertNil(f.tees[0].slope9); XCTAssertNil(f.tees[0].courseRating9Back); XCTAssertNil(f.tees[0].slope9Back)
+        XCTAssertEqual(f.tees[0].courseRating9, 36.0); XCTAssertEqual(f.tees[0].slope9, 131)
+        XCTAssertEqual(f.tees[0].courseRating9Back, 36.3); XCTAssertEqual(f.tees[0].slope9Back, 135)
+        XCTAssertNil(f.tees[1].courseRating9, "a tee the service gives no nine ratings for has none")
+        // The club's web page, the course's id at the service and its place come along.
+        XCTAssertEqual(f.serviceID, "b1rchh1l"); XCTAssertEqual(f.spot, Spot(lat: 58.0, lon: 15.0)); XCTAssertEqual(f.page, "")
         XCTAssertNil(f.tees[0].par, "the holes say the par; nothing unseen gives strokes")
         XCTAssertEqual(f.tees[0].lengthMetres, 5985)
         // Red: a slope of 0 is no slope — the tee comes in without its rating, and the line says so.
@@ -64,10 +68,12 @@ final class CourseSearchTests: XCTestCase {
         XCTAssertEqual(f.holes[0].lengths[f.tees[1].id], 320, "350 yards are 320 m")
         // A tee's length is the sum of its holes — the figure the course page shows after Save.
         XCTAssertEqual(f.tees[1].lengthMetres, f.holes.compactMap { $0.lengths[f.tees[1].id] }.reduce(0, +))
-        XCTAssertEqual(f.sentence(replaced: true), "Filled in from golfcourseapi.com: 18 holes, 3 tees. 1 tee without course rating and slope. 1 tee with another number of holes left out. It replaced what was on the page. Check it against the card, then press Save.")
-        XCTAssertEqual(f.sentence, "Filled in from golfcourseapi.com: 18 holes, 3 tees. 1 tee without course rating and slope. 1 tee with another number of holes left out. Check it against the card, then press Save.")
+        XCTAssertEqual(f.sentence(replaced: true), "Filled in from golfcourseapi.com: 18 holes, 3 tees. 1 tee without course rating and slope. 1 tee with the rating of each nine. 1 tee with another number of holes left out. It replaced what was on the page. Check it against the card, then press Save.")
+        XCTAssertEqual(f.sentence, "Filled in from golfcourseapi.com: 18 holes, 3 tees. 1 tee without course rating and slope. 1 tee with the rating of each nine. 1 tee with another number of holes left out. Check it against the card, then press Save.")
         // What comes out can be played, and gives the strokes the rules give: handicap 18.4 from White
-        // (72.3 / 133, par 72) is 18.4 × 133 ÷ 113 + 0.3 = 21.96 → 22 strokes; nine holes get half of 21.96 → 11.
+        // (72.3 / 133, par 72) is 18.4 × 133 ÷ 113 + 0.3 = 21.96 → 22 strokes. Nine holes are worked out from the
+        // nine's own rating: holes 1–9 (36.0 / 131, par 36) 9.2 × 131 ÷ 113 + 0 = 10.67 → 11; holes 10–18
+        // (36.3 / 135, par 36) 9.2 × 135 ÷ 113 + 0.3 = 11.29 → 11. Yellow has none: half of its 18-hole figure.
         let course = Course(name: f.name, place: f.place, holeCount: f.holeCount, tees: f.tees, holes: f.holes)
         XCTAssertTrue(course.canBePlayed); XCTAssertTrue(course.indexesComplete)
         let round = try XCTUnwrap(RoundMaker.start(course: course, tee: f.tees[0], part: .all18, handicap: 18.4))
@@ -76,6 +82,9 @@ final class CourseSearchTests: XCTestCase {
         XCTAssertEqual(round.holes[3].received, 2, "hole 4 has index 1: two strokes")
         XCTAssertEqual(round.holes[0].received, 1, "hole 1 has index 7: one stroke")
         XCTAssertEqual(RoundMaker.start(course: course, tee: f.tees[0], part: .first9, handicap: 18.4)?.playingHandicap, 11)
+        XCTAssertEqual(RoundMaker.start(course: course, tee: f.tees[0], part: .second9, handicap: 18.4)?.playingHandicap, 11)
+        // 18.4 × 128 ÷ 113 + (70.1 − 72) = 18.94, halved 9.47 → 9.
+        XCTAssertEqual(RoundMaker.start(course: course, tee: f.tees[1], part: .first9, handicap: 18.4)?.playingHandicap, 9)
         // The tee that came in without its rating gives no strokes, and says why.
         XCTAssertEqual(RoundMaker.playing(course: course, tee: f.tees[2], numbers: Array(1...18), index: 18.4).why, .noRating)
         // The ladies' list is its own course to fill.

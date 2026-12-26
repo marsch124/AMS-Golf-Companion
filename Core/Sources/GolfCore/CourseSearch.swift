@@ -58,10 +58,15 @@ public enum CourseSearch {
         /// How many tees the service has for men and for ladies.
         public var men: Int
         public var ladies: Int
+        /// The club's web page, when the service has one (since 0.5); empty = none.
+        public var page: String
+        /// Where the course lies (since 0.5): the holes are looked for on the map round this place.
+        public var spot: Spot?
 
-        public init(id: String, club: String, course: String = "", city: String = "", state: String = "", country: String = "", men: Int = 0, ladies: Int = 0) {
+        public init(id: String, club: String, course: String = "", city: String = "", state: String = "", country: String = "", men: Int = 0, ladies: Int = 0,
+                    page: String = "", spot: Spot? = nil) {
             self.id = id; self.club = club; self.course = course; self.city = city; self.state = state; self.country = country
-            self.men = men; self.ladies = ladies
+            self.men = men; self.ladies = ladies; self.page = page; self.spot = spot
         }
 
         /// The club's name; the course's name is added when it says something more ("Birch Hill Golf Club – Short Course").
@@ -101,9 +106,11 @@ public enum CourseSearch {
         /// Course rating and slope: both, or neither.
         public var rating: Double?
         public var slope: Int?
-        /// The rating of the first nine, used only for a nine-hole tee that has no other rating.
+        /// The rating of the first nine and of the second (since 0.5 both are taken: the editor shows them).
         public var frontRating: Double?
         public var frontSlope: Int?
+        public var backRating: Double?
+        public var backSlope: Int?
         /// The tee's whole length; nil when the service has none.
         public var metres: Int?
         /// 9 or 18 when the tee can be used here; anything else cannot.
@@ -157,8 +164,34 @@ public enum CourseSearch {
         let counts = c["tees"] as? [String: Any] ?? [:]
         // A search line carries how many tees; a whole course carries the tees themselves.
         func howMany(_ key: String) -> Int { whole(counts[key]) ?? (counts[key] as? [Any])?.count ?? 0 }
+        var spot: Spot?
+        if let lat = number(loc["latitude"]), let lon = number(loc["longitude"]) {
+            let s = Spot(lat: lat, lon: lon)
+            if s.isValid { spot = s }
+        }
+        // The service calls it "scorecard_url"; what it holds is the club's web page.
         return Found(id: id, club: club, course: course, city: text(loc["city"]) ?? "", state: text(loc["state"]) ?? "",
-                     country: text(loc["country"]) ?? "", men: max(0, howMany("male")), ladies: max(0, howMany("female")))
+                     country: text(loc["country"]) ?? "", men: max(0, howMany("male")), ladies: max(0, howMany("female")),
+                     page: (c["scorecard_url"] as? String).flatMap(page) ?? "", spot: spot)
+    }
+
+    // MARK: A club's web page
+
+    /// A web address as it may be kept and opened: "http" or "https", a host with a dot, no name-and-password in
+    /// it, no spaces, at most 300 letters. A typed "www.club.se" gets "https://" in front. nil for anything else.
+    public static func page(_ typed: String) -> String? {
+        var t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t.count <= 300, !t.unicodeScalars.contains(where: { $0.properties.isWhitespace || $0.value < 0x21 || $0.value == 0x7F }) else { return nil }
+        if !t.contains("://") { t = "https://" + t }
+        guard let parts = URLComponents(string: t), let scheme = parts.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              let host = parts.host, host.contains("."), !host.hasPrefix("."), !host.hasSuffix("."), parts.user == nil, parts.password == nil,
+              parts.url != nil else { return nil }
+        return t
+    }
+    /// "club.se" — where a page is, to say on its button; the page itself when it has no host.
+    public static func pageHost(_ page: String) -> String {
+        guard let host = URLComponents(string: page)?.host?.lowercased() else { return page }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 
     private static func teeBox(_ t: [String: Any]) -> TeeBox {
@@ -171,7 +204,9 @@ public enum CourseSearch {
         let said = whole(t["number_of_holes"]) ?? 0
         let (rating, slope) = pair(t["course_rating"], t["slope_rating"], rating: 20...90)
         let (fr, fs) = pair(t["front_course_rating"], t["front_slope_rating"], rating: 20...50)
+        let (br, bs) = pair(t["back_course_rating"], t["back_slope_rating"], rating: 20...50)
         return TeeBox(name: String((text(t["tee_name"]) ?? "").prefix(30)), rating: rating, slope: slope, frontRating: fr, frontSlope: fs,
+                      backRating: br, backSlope: bs,
                       metres: length(metres: t["total_meters"], yards: t["total_yards"], upTo: 9000),
                       holeCount: [9, 18].contains(said) ? said : holes.count, holes: holes)
     }
@@ -235,6 +270,10 @@ public enum CourseSearch {
         public var leftOut: Int
         /// The numbers of the holes where the tees do not agree on par or index (the first tee's are taken).
         public var differ: [Int]
+        /// Since 0.5: the club's web page (empty = none), the course's id at the service, and where it lies.
+        public var page: String = ""
+        public var serviceID: String = ""
+        public var spot: Spot?
         /// What came in and what is missing, without the closing words.
         public var facts: String
         /// The line for the editor. `replaced` = the page held numbers before, and they are gone now.
@@ -247,8 +286,8 @@ public enum CourseSearch {
     /// The course for the editor, from the men's or the ladies' tees. nil when that list has no tee of 9 or 18 holes.
     /// Par and index of a hole come from the first tee that has them (holes where another tee says otherwise are
     /// counted and said); every tee brings its own metres, and its length is their sum when every hole has one.
-    /// Nothing the editor does not show is taken — not the tee's own 18-hole par, not the service's ratings of
-    /// each nine — so no number he cannot see and change gives strokes.
+    /// Nothing the editor does not show is taken (not the tee's own 18-hole par), so no number he cannot see and
+    /// change gives strokes. The service's ratings of each nine are taken since 0.5: the editor shows them.
     public static func fill(_ d: Detail, who: Who) -> Filled? {
         let all = d.tees(who)
         let usable = all.filter { [9, 18].contains($0.holeCount) }
@@ -262,6 +301,11 @@ public enum CourseSearch {
             if count == 9, tee.courseRating == nil, let r = b.frontRating, let s = b.frontSlope {
                 // A nine-hole tee whose only rating is that of its nine: it is the tee's rating, shown in the editor.
                 tee.courseRating = r; tee.slope = s
+            }
+            if count == 18 {
+                // Each nine's own rating and slope (always as a pair): nine holes then get their exact strokes.
+                tee.courseRating9 = b.frontRating; tee.slope9 = b.frontSlope
+                tee.courseRating9Back = b.backRating; tee.slope9Back = b.backSlope
             }
             var sum = 0, lengths = 0
             for (n, h) in b.holes.prefix(count).enumerated() {
@@ -280,11 +324,14 @@ public enum CourseSearch {
         if holes.allSatisfy({ $0.lengths.isEmpty }) { said += " No lengths." }
         let noRating = tees.filter { !$0.hasRating }.count
         if noRating > 0 { said += noRating == tees.count ? " No tee has a course rating and slope." : " \(noRating == 1 ? "1 tee" : "\(noRating) tees") without course rating and slope." }
+        let nines = tees.filter { $0.courseRating9 != nil || $0.courseRating9Back != nil }.count
+        if nines > 0 { said += " \(nines == 1 ? "1 tee" : "\(nines) tees") with the rating of each nine." }
         let odd = differs.sorted().map { $0 + 1 }
         if !odd.isEmpty { said += " On \(holesWord(odd)) the tees differ in par or index: the first tee's are taken." }
         let leftOut = all.count - boxes.count
         if leftOut > 0 { said += " \(leftOut == 1 ? "1 tee" : "\(leftOut) tees") with another number of holes left out." }
-        return Filled(name: d.found.title, place: d.found.place, holeCount: count, tees: tees, holes: holes, leftOut: leftOut, differ: odd, facts: said)
+        return Filled(name: d.found.title, place: d.found.place, holeCount: count, tees: tees, holes: holes, leftOut: leftOut, differ: odd,
+                      page: d.found.page, serviceID: d.found.id, spot: d.found.spot, facts: said)
     }
 
     // MARK: An invented answer (tests, and the app's own test runs — never the internet)
@@ -298,7 +345,7 @@ public enum CourseSearch {
             let courses: [[String: Any]] = none ? [] : [
                 ["id": "b1rchh1l", "club_name": "Birch Hill Golf Club", "course_name": "Birch Hill Golf Club",
                  "location": ["address": "1 Fairway Road, Northfield", "city": "Northfield", "country": "Sweden", "latitude": 58.0, "longitude": 15.0],
-                 "tees": ["male": 4, "female": 2]],
+                 "tees": ["male": 4, "female": 2], "scorecard_url": "https://www.birchhill.example/"],
                 ["id": "b1rchsh0", "club_name": "Birch Hill Golf Club", "course_name": "Short Course",
                  "location": ["city": "Northfield", "country": "Sweden"], "tees": ["male": 1, "female": 1]],
                 ["id": "lakes1de", "club_name": "Lakeside Links", "course_name": "",
@@ -333,11 +380,11 @@ public enum CourseSearch {
             switch id {
             case "b1rchh1l":
                 var white = tee("White", 72.3, 133, shorter: 0)
-                // The service's ratings of each nine: not taken (the editor could not show them).
+                // The service's ratings of each nine: taken since 0.5 (the editor shows them).
                 white["front_course_rating"] = 36.0; white["front_slope_rating"] = 131
                 white["back_course_rating"] = 36.3; white["back_slope_rating"] = 135
                 course = ["id": id, "club_name": "Birch Hill Golf Club", "course_name": "Birch Hill Golf Club",
-                          "location": ["city": "Northfield", "country": "Sweden"],
+                          "location": ["city": "Northfield", "country": "Sweden", "latitude": 58.0, "longitude": 15.0],
                           "tees": ["male": [white,
                                             // Lengths in yards only: they are turned into metres.
                                             tee("Yellow", 70.1, 128, shorter: 20, inMetres: false),
