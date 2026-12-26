@@ -5,7 +5,7 @@ import Foundation
 // 0.1 has words and signs only; pictures of the real screens follow (they are paused for every app until 31 Dec 2026).
 
 public enum Guide {
-    public static let appVersion = "0.3"
+    public static let appVersion = "0.4"
 
     /// One mark or colour with its meaning in a few plain words.
     public struct Sign: Sendable, Equatable, Identifiable {
@@ -90,10 +90,10 @@ public enum Guide {
         ]),
         Part(id: "courses", title: "Courses", symbol: "map.fill", hex: Hex.courses, lines: [
             "Each course has its tees with course rating and slope, and every hole with par, index and length.",
-            "\"Add a course\" lets you type one from its scorecard, or read the card from a photo and check it.",
+            "\"Add a course\" finds it on the internet by name, reads its card from a photo, or lets you type it.",
+            "Check what came in against the card; nothing is saved until you press Save.",
             "\"Place the holes on the map\": tap each hole's tee and green once on the satellite picture.",
-            "Strokes are given only when the tee has a rating and every hole has its own index.",
-            "A course can be played once every hole has its par; until then the first screen says \"Finish your course\".",
+            "Strokes need a tee with its rating and every hole with its own index; a round needs every hole's par.",
         ]),
         Part(id: "handicap", title: "Your handicap", symbol: "person.text.rectangle.fill", hex: Hex.handicap, lines: [
             "You type your handicap from Min Golf in Settings, with the day you read it.",
@@ -129,13 +129,14 @@ public enum Guide {
         Sign(id: "pin", symbol: "mappin.and.ellipse", hex: Hex.courses, name: "Pin", meaning: "A place: where a course is, and placing its holes on the map."),
         Sign(id: "placed", symbol: "7.circle.fill", hex: Hex.courses, name: "Orange dot with a number", meaning: "On \"Place the holes\": a hole that is already on the map."),
         Sign(id: "bend", symbol: "circle.circle", hex: Hex.courses, name: "White dot in an orange ring", meaning: "On \"Place the holes\": a bend of the hole you tapped."),
-        Sign(id: "offline", symbol: "wifi.slash", hex: Hex.storage, name: "Crossed-out waves", meaning: "No internet: a hole's picture may stay empty; the line and the metres still work."),
+        Sign(id: "offline", symbol: "wifi.slash", hex: Hex.storage, name: "Crossed-out waves", meaning: "No internet: a hole's picture may stay empty and the course search cannot look; the line and the metres still work."),
         Sign(id: "read-card", symbol: "doc.viewfinder", hex: Hex.courses, name: "Page in a frame", meaning: "Reads a scorecard from a photo."),
+        Sign(id: "find", symbol: "globe", hex: Hex.courses, name: "Globe", meaning: "The course search: finds a new course on the internet; its key is in Settings."),
         Sign(id: "plum", symbol: "person.text.rectangle.fill", hex: Hex.handicap, name: "Plum", meaning: "Your handicap."),
         Sign(id: "brown", symbol: "questionmark.circle.fill", hex: Hex.rules, name: "Brown", meaning: "Rules help."),
-        Sign(id: "web", symbol: "safari.fill", hex: Hex.rules, name: "Compass", meaning: "Opens the official rule in your browser."),
+        Sign(id: "web", symbol: "safari.fill", hex: Hex.rules, name: "Compass", meaning: "Opens a page in your browser: an official rule, or the course service."),
         Sign(id: "notes", symbol: "tray.and.arrow.down.fill", hex: Hex.storage, name: "Tray with an arrow", meaning: "A round brought in from your notes: totals only."),
         Sign(id: "cloud", symbol: "icloud.fill", hex: Hex.storage, name: "Grey cloud", meaning: "A line about iCloud and saving."),
-        Sign(id: "alarm", symbol: "exclamationmark.triangle.fill", hex: Hex.alarm, name: "Red triangle", meaning: "Something could not be saved or read."),
+        Sign(id: "alarm", symbol: "exclamationmark.triangle.fill", hex: Hex.alarm, name: "Red triangle", meaning: "Something could not be saved, read or fetched."),
     ]
 }

@@ -2,7 +2,8 @@ import SwiftUI
 import GolfCore
 
 /// Add or change a course (orange): its name, 9 or 18 holes, its tees with course rating and slope, and every hole
-/// with par, index and length — typed from the scorecard. Cancel and Save.
+/// with par, index and length — typed from the scorecard, read from a photo of it, or (a new course) found on the
+/// internet. Cancel and Save.
 struct CourseEditor: View {
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
@@ -12,6 +13,8 @@ struct CourseEditor: View {
     @State private var holes: [Hole]
     @State private var teeID: String
     @State private var problem: String?
+    @State private var photoRound = 0
+    @State private var fills = PageFills()
     private let isNew: Bool
 
     private static let teeNames = ["White", "Yellow", "Blue", "Red", "Orange"]
@@ -62,7 +65,13 @@ struct CourseEditor: View {
                         }
                     }
                 }
-                CardPhotoSection(course: $course, holes: $holes, teeID: $teeID, isNew: isNew)
+                // A new course can come from the internet; one he already has is his to change by hand.
+                if isNew {
+                    // A course from the internet replaces the page: what a photo said before, a photo still being
+                    // read, and what a refused Save said are all about numbers that are gone.
+                    CourseFinderSection(course: $course, holes: $holes, teeID: $teeID) { fills.count += 1; photoRound += 1; problem = nil }
+                }
+                CardPhotoSection(course: $course, holes: $holes, teeID: $teeID, isNew: isNew, fills: fills).id(photoRound)
                 HStack(spacing: Theme.gap) {
                     ChoiceButton(title: "9 holes", symbol: nil, chosen: course.holeCount == 9, colour: Theme.courses, id: "editor-9") { course.holeCount = 9 }
                     ChoiceButton(title: "18 holes", symbol: nil, chosen: course.holeCount == 18, colour: Theme.courses, id: "editor-18") { course.holeCount = 18 }

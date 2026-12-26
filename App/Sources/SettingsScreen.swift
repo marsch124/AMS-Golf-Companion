@@ -28,7 +28,8 @@ struct NavRow: View {
     }
 }
 
-/// Settings: your handicap (plum), iCloud and safety copies (grey-blue), How it works, What's new, the version.
+/// Settings: your handicap (plum), the course search (orange), iCloud and safety copies (grey-blue), How it works,
+/// What's new, the version.
 struct SettingsScreen: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var nav: Nav
@@ -86,6 +87,8 @@ struct SettingsScreen: View {
             }
             // iPhone and iPad only (nothing on the Mac): the switch for the Lock Screen card.
             LockCardSetting()
+            // The key of the course search (a new course from the internet).
+            CourseSearchSetting()
 
             PartHeading(text: "iCloud", colour: Theme.storage).padding(.top, 4).padding(.leading, 4)
             Card {

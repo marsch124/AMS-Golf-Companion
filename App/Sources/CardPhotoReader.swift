@@ -8,6 +8,10 @@ import GolfCore
 import VisionKit
 #endif
 
+/// How often the editor's page was filled from elsewhere. One object for the editor's life, so a photo that is
+/// still being read can tell that the page is no longer the one it was started on.
+final class PageFills { var count = 0 }
+
 /// "Read the card from a photo" in the course editor (orange): takes or chooses a photo of the paper card and fills
 /// the hole rows, so he only checks and presses Save. It saves nothing itself, and Cancel throws it all away.
 /// The words are found by Apple's own text recognition on this device; the photo is not kept.
@@ -16,6 +20,8 @@ struct CardPhotoSection: View {
     @Binding var holes: [Hole]
     @Binding var teeID: String
     let isNew: Bool
+    /// Counts the times the page was filled from elsewhere (a course from the internet).
+    var fills: PageFills?
     @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
 
@@ -106,7 +112,8 @@ struct CardPhotoSection: View {
         #endif
         .onAppear {
             // An invented reading for the screen test: no camera, no photo.
-            if store.isTestRun, !sampleShown, LaunchArg.value("-readCard") == "sample" { sampleShown = true; use(.sample) }
+            // (Not again after the page was filled from the internet: this section is then made anew.)
+            if store.isTestRun, !sampleShown, (fills?.count ?? 0) == 0, LaunchArg.value("-readCard") == "sample" { sampleShown = true; use(.sample) }
         }
     }
 
@@ -140,11 +147,15 @@ struct CardPhotoSection: View {
     private func read(_ pages: @escaping @Sendable () async -> [CGImage]?) {
         guard !busy else { return }
         busy = true
+        let before = fills?.count
         Task { @MainActor in
             let reading = await Task.detached(priority: .userInitiated) { () -> CardReading? in
                 guard let images = await pages(), !images.isEmpty else { return nil }
                 return CardPhoto.read(images)
             }.value
+            // The page was filled from the internet while this photo was read: it is dropped, never written over
+            // the new numbers (the editor has taken this section's line away too).
+            guard fills?.count == before else { return }
             busy = false
             if let reading { use(reading) } else { show("This photo could not be opened. Choose another one.") }
         }

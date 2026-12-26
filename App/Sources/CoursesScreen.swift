@@ -1,12 +1,13 @@
 import SwiftUI
 import GolfCore
 
-/// Courses (orange): every course with its tees and holes. Add one by typing it from its scorecard.
+/// Courses (orange): every course with its tees and holes. Add one from the internet, a photo of its card, or by typing.
 struct CoursesScreen: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var nav: Nav
     @Environment(\.colorScheme) private var scheme
     @State private var adding = false
+    @State private var opened = false
 
     var body: some View {
         Page {
@@ -31,7 +32,7 @@ struct CoursesScreen: View {
                 .accessibilityIdentifier("course-row-\(c.id)")
             }
             if store.data.liveCourses.isEmpty {
-                Card { Text("No course yet. Add the first one from its scorecard.").font(.subheadline).foregroundStyle(.secondary) }
+                Card { Text("No course yet. Add the first one: find it on the internet, or use its scorecard.").font(.subheadline).foregroundStyle(.secondary) }
                     .accessibilityIdentifier("courses-none")
             }
             Button { adding = true } label: { Label("Add a course", systemImage: "plus") }
@@ -43,6 +44,12 @@ struct CoursesScreen: View {
         .tint(Theme.courses)
         .screenID("courses-screen")
         .sheet(isPresented: $adding) { CourseEditor(course: Course(holeCount: 18)) }
+        .onAppear {
+            // Pictures: `-sheet find` opens a new course with the search on top.
+            guard store.isTestRun, !opened else { return }
+            opened = true
+            if PictureArgs.sheet == "find" { adding = true }
+        }
     }
 
     private func line(_ c: Course) -> String {

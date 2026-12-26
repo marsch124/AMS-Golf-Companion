@@ -185,15 +185,17 @@ struct Card<Content: View>: View {
     }
 }
 
-/// A line about saving or iCloud (grey-blue cloud), or an alarm (red triangle).
+/// A line about saving or iCloud (grey-blue cloud), or an alarm (red triangle). `symbol` puts another grey mark
+/// in the cloud's place (the crossed-out waves of "no internet").
 struct NoticeCard: View {
     var text: String
     var alarm = false
+    var symbol: String?
     var id = "notice"
     var body: some View {
         Card(wash: alarm ? Theme.warn : Theme.storage) {
             HStack(alignment: .top, spacing: 8) {
-                IconBadge(symbol: alarm ? "exclamationmark.triangle.fill" : "icloud.fill", colour: alarm ? Theme.warn : Theme.storage, size: 30)
+                IconBadge(symbol: alarm ? "exclamationmark.triangle.fill" : (symbol ?? "icloud.fill"), colour: alarm ? Theme.warn : Theme.storage, size: 30)
                 Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -1,0 +1,9 @@
+AMS Golf Companion 0.4 — Mac
+
+NEW: a course from the internet.
+
+1. Courses → Add a course → "Find the course on the internet".
+2. Type the club's name and press Return. Click your course.
+3. "Use this course" fills the page: name, place, every tee, every hole. Check it against the scorecard, then Save.
+
+Settings → Course search shows whether the key of the search is saved.

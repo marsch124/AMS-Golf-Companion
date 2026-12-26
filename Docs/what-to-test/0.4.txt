@@ -1,0 +1,17 @@
+AMS Golf Companion 0.4 — iPhone and iPad
+
+NEW: a course from the internet.
+
+1. Courses → Add a course → "Find the course on the internet".
+2. Type the club's name (one word is enough) and tap Search.
+3. Tap your course in the list. You see its tees with course rating, slope and metres. If it has men's and ladies' tees, choose which.
+4. "Use this course" fills the page: name, place, every tee, every hole with par, index and metres.
+5. Check it against the scorecard, then Save. Cancel throws it away.
+
+The search needs its key once: Settings → Course search shows whether it is saved. The key is in the app's iCloud folder, so one device is enough.
+
+The data comes from the free service golfcourseapi.com (35 questions a day: each search is one, each course opened is one). It can hold mistakes: check par and index against the card.
+
+Please tell me: did it find the course you wanted? Were the numbers right?
+
+Not in this version yet: strokes from the Garmin watch.

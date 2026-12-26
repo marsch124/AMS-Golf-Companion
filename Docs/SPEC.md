@@ -1,6 +1,6 @@
 # AMS Golf Companion — written specification
 
-Version 0.3 (4) · 26 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
+Version 0.4 (5) · 26 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
 The truth is the code; this document says in words what the code does. All examples are invented.
 
 ## 1. What the app is
@@ -25,8 +25,10 @@ New in 0.3: the hole's picture and the distance to the green (section 16), Place
 note for each hole (18), a new course from a photo of its scorecard (19), the Lock Screen card (20); Rules help
 has 17 situations and a search (15).
 
-Not in 0.3: reading rounds from Garmin; adding a course from the internet; views over several rounds (putts over
-time, per course, the year); "Next hole" from the Lock Screen.
+New in 0.4: a new course found on the internet (section 21).
+
+Not in 0.4: reading rounds from Garmin; views over several rounds (putts over time, per course, the year);
+"Next hole" from the Lock Screen.
 
 ## 2. Colours and signs
 
@@ -52,13 +54,15 @@ with a ball, on calm green; opaque).
 
 "Signs in this app" (How it works) lists every mark: minus and plus (one fewer, one more), the gold star (points),
 the green plus in a circle (strokes you get on this hole), the three fairway marks (arrow up-left = left, tick = hit,
-arrow up-right = right), the six colours of the parts (brown = Rules help since 0.2), the compass (opens the
-official rule in the browser; 0.2), the tray with an arrow (a round brought in from notes), the grey cloud
-(a line about iCloud), the red triangle (alarm). Since 0.3 also: the raised hand (picked up), the white line (on a
+arrow up-right = right), the six colours of the parts (brown = Rules help since 0.2), the compass (opens a page in the browser: an
+official rule since 0.2, the course service since 0.4), the tray with an arrow (a round brought in from notes), the grey cloud
+(a line about iCloud), the red triangle (alarm: something could not be saved, read or — since 0.4 — fetched). Since 0.3 also: the raised hand (picked up), the white line (on a
 hole's picture: the way from tee to green), the arrow head with the blue dot (where you stand, and the metres to
 the middle of the green; crossed out = location is off), the lined note (your own note, for a hole or a round),
 the pin (a place: where a course is, placing its holes), the orange dot with a number (on "Place the holes": a
-hole that is already on the map), the page in a frame (reads a scorecard from a photo). The words on a hole's
+hole that is already on the map), the page in a frame (reads a scorecard from a photo). Since 0.4 also: the globe (the course search: finds a
+new course on the internet; its key is in Settings); and the crossed-out waves (no internet; 0.3: a hole's
+picture may stay empty) also stand on the course search when it has no internet. The words on a hole's
 picture (Tee, Green, the distance, Bigger) are white on dark, whatever the look, because they lie on a photo. The tick means "fairway hit" and nothing else: a chosen button is
 shown by full colour, never by a tick.
 
@@ -228,6 +232,8 @@ picked), index (picked) and metres for the tee chosen. A course can be saved hal
 first leaves the field that is being typed in, so the last number typed is saved too. The editor keeps what it
 does not show — where the holes lie on the map and the notes for them.
 **Read the card from a photo** in the editor fills par, index and metres (0.3; section 19).
+**Find the course on the internet** in the editor of a new course fills the whole page — name, place, tees with
+course rating and slope, every hole (0.4; section 21).
 The course page has a block **On the map** ("On the map: 5 of 18 holes" / "No hole is on the map yet", and whose
 places they are when they came from a file) and the button **Place the holes on the map** (0.3; section 17).
 **Remove this course** asks first; rounds played there stay, with their own card.
@@ -306,6 +312,9 @@ Your handicap; every value typed; iCloud (state, last read, **Sync now**); Safet
 in a few one-sentence lines, then Signs in this app — pictures follow in a later version); What's new (every
 version, newest first); the version ("AMS Golf Companion 0.3 (4)"; 0.2 was build 3, 0.1 build 2, build 1 was
 never sent out). On iPhone and iPad also the switch **Lock Screen card** (0.3; section 20).
+Since 0.4 the row **Course search** under the orange heading Courses: it says whether the key of the course
+search is saved ("Key saved — it ends in …1234", never the whole key) and opens the key page (section 21).
+The version line reads "AMS Golf Companion 0.4 (5)".
 
 ## 13. Known limits
 
@@ -335,6 +344,20 @@ never sent out). On iPhone and iPad also the switch **Lock Screen card** (0.3; s
   of that saving: they win over the same hole saved on another device in between (one round is not meant to be
   scored on two devices at once).
 - The Lock Screen card changes the strokes only; putts, fairway, "Picked up" and "Next hole" are in the app.
+- The service does not have every course (tried on 26 Dec 2026 with six club names in Sweden and Spain: three
+  were there, three were not). A course it lacks is typed or read from a photo.
+- A course from the internet is as good as the service's data (it says itself that it may hold errors): every
+  number is to be checked against the card. Par and index of a hole are taken once, from the first tee that has
+  them — when another tee says otherwise, the line in the editor names those holes (more than six: how many). The
+  service's ratings of each nine are not taken (the editor has no place to show them). The service's free plan answers 35
+  questions a day (a search is one, a course opened is one). A course already in the app cannot be filled from
+  the internet again (it would replace what was typed); it is changed by hand.
+- A key set on another device is on this one only when iCloud has brought it; a device iCloud has not told yet
+  says "The search needs its key …" and offers "Look again". With iCloud off for the app the key stays on that
+  device, also when iCloud is switched on later: it is pasted once more. Removing the key on one device in the
+  very moment another saves one: iCloud decides which of the two stays.
+- The key of the course search lies as plain text in the app's iCloud folder. Whoever can open that folder can
+  read it; it opens nothing but the course search.
 
 ## 14. For tests and pictures
 
@@ -345,7 +368,10 @@ player that far along the way from tee to green: the distance line and the blue 
 `-picked` (the hole screen opens with "Picked up" chosen), `-noPlaces` (the invented courses have no hole on the map), `-sheet bigmap|holenote|placeholes` on the hole screen,
 `-sheet place` on a course page, `-readCard sample` (the course editor opens with an invented reading of a card),
 `-lockCard` (a test or picture run may start a Lock Screen card; without it such a run starts and ends none),
-`-offline` (the pictures carry the "No internet" word). A value can also be joined with a colon
+`-offline` (the pictures carry the "No internet" word). Since 0.4: `-sheet find` with `-open courses` (a new course
+with the search on top), `-sheet key` with `-open settings` (the key page), `-find results|course|use|nokey|used|offline|refused|down` (the search shows invented
+results, the first course found, the editor filled with it, the page without a key, or that problem). In every test run the course search
+answers with invented courses and never asks the internet. A value can also be joined with a colon
 (`-open:hole`, `-look:dark`): on the Mac it must be, because a bare word after an argument is taken for a file to
 open and the app then shows no window. Mac pictures: `Tools/mac-pictures.sh <built .app> <out-folder>` (a copy
 built under its own name, without the sandbox; the pages open by themselves behind the other windows).
@@ -446,7 +472,8 @@ The five lines of 0.3 were read against The R&A's pages for Rules 6, 10, 11 and 
 dashed circle, drop, tree, cone, arrow down to a line, wind, leaf, beach umbrella, bubbles (clean the ball on the
 green), two arrows,
 hand pointing down; in 0.3 a burst, a no-entry sign, a 2 in a circle, two dots side by side (the tee-markers),
-two people. The compass on the two buttons means "opens the official rule in your browser".
+two people. The compass on the two buttons means "opens the official rule in your browser" (since 0.4 the same compass is
+on "Get a free key", section 21: it always means "opens a page in your browser").
 
 **Without internet** the lists and lines work (they are part of the app); only the two buttons need internet.
 
@@ -614,3 +641,94 @@ hand with `TEST_RUNNER_LOCK_CARD=1`, fresh install): the card shows what was typ
 app stopped, the app then shows the same number, "Next hole" moves the card on, + with the card screen in front
 is saved by "Finish the round now", and the finished round takes the card away.
 
+## 21. A new course from the internet (new in 0.4)
+
+**Where.** Courses → Add a course: the editor of a NEW course has **Find the course on the internet** (globe)
+above "Read the card from a photo". A course that is already in the app does not have it.
+
+**The search** (a sheet, Cancel closes it). A field "Club or course name" — filled with the name already typed in
+the editor — and the orange button **Search** (Return searches too). Fewer than two letters: "Type at least two
+letters of the name." The answer is a list, at most 30 lines ("3 courses found — tap yours"; more than 30: "The
+first 30 — type more of the name"): each line the club's name (with the course's name when it says more), town
+and country, and how many men's and ladies' tees the service has. None: "No course found for "…". Try one word of
+the club's name. The service does not have every course: one it lacks is typed, or read from the card's photo." Under it always: "Looked up at golfcourseapi.com. Only the words you type, the course you tap
+and the key go there."
+
+**The course found.** A tap on a line fetches the course and shows it: name, place, holes and par; **Men's tees /
+Ladies' tees** when the service has both (men's first; the ladies' when there are no men's); a table of the tees
+that would come in (tee, course rating, slope, metres); and the orange button **Use this course**. "It fills the
+page behind this one with the name, the tees and every hole. Nothing is saved until you press Save there." A list
+without a tee of 9 or 18 holes says the course cannot be used.
+
+**What comes in.** Name and place; 18 holes when a tee has 18, else 9; every tee of the chosen list with that
+number of holes (a tee with another number is left out and counted), with its name, course rating and slope
+(only as a pair, a rating from 20 to 90 and a slope from 55 to 155 — else the tee comes in without them; a
+nine-hole tee whose only rating is that of its nine gets that one), and its length (the sum of its holes when
+every hole has one — the figure the course page shows after Save — else the service's total); every hole's par
+(3–6) and index (1–18) from the first tee that has them, and its metres from every tee. Lengths the service has
+only in yards are turned into metres (1 yard = 0.9144 m). A number no hole can have — also one far too big to be
+a number at all — is left empty, never taken. Nothing the page cannot show is taken: not the tee's own 18-hole par
+(the holes say the par) and not the service's ratings of each nine (a nine-hole round gets half of the 18-hole
+figure, section 8) — so no number he cannot see and change gives strokes.
+
+**The line in the editor** then says, for example: "Filled in from golfcourseapi.com: 18 holes, 3 tees. 1 tee
+without course rating and slope. 1 tee with another number of holes left out. Check it against the card, then
+press Save." When tees do not agree on a hole: "On holes 3 and 7 the tees differ in par or index: the first
+tee's are taken." (one hole: "On hole 4 …"; more than six: "On 9 holes …"). A place he typed stays when the
+service has none. When the page already held numbers (typed, or read from a photo), they are replaced and the line adds "It
+replaced what was on the page."; what a photo said before is taken away, a photo still being read is dropped
+when it is ready (never written over the new numbers), and what a refused Save said is taken away too. Nothing is saved before **Save**; Cancel
+throws it away.
+
+**The key.** The service gives a key to everyone who signs up with an email address (free: 35 questions a day).
+The key is one line of text in the file `Course search key.txt` in the app's iCloud folder, so every device has
+it; it is not in the app as built and not in this repository. **Settings → Course search** (and "Set the key" in
+the search when there is none) opens the key page, with Cancel and Save: what the key is for, whether one is saved
+(only its last four letters are shown), a field "Paste the key here", **Get a free key** (opens the service's
+sign-in page in the browser) and, when a key is saved, **Remove the key** (asks first; the search then stops on
+all devices). A key is one word of 8 to 200 letters, digits, "-", "_" or "." — anything else: "This is not a key …".
+The file is written and read back before "saved" counts. A key that iCloud has listed but not brought to this
+device yet is waited for (six seconds), then: "The key is not on this iPhone yet: iCloud is still bringing the
+app's files. Try again in a moment." (with **Try again**). A key iCloud has not even listed here yet (a new
+device, or set elsewhere a moment ago) cannot be told from none: the card then says "The search needs its key on
+this iPhone first. Already set on another device? Then it comes by itself — look again in a moment.", with **Set
+the key** and **Look again** side by side. While the key is looked for longer than a moment (and at once after
+"Look again" / "Try again") the page says "Looking for the key …"; a look started by one of the two buttons shows
+that for at least 0.8 seconds and, when the key is still not there, says "Looked: the key is not on this iPhone
+yet." (or "Looked: iCloud has not brought the key yet."), so the button never reads as dead. A search tapped
+while that look runs waits for it. Saving a key drops a question still on its way with the old one. With iCloud off for the app the key page says "iCloud is off for this
+app, so the key is kept on this iPhone only."
+
+**What is sent, and where.** Only to `api.golfcourseapi.com`, over https: the words typed (or the id of the
+course tapped) and the key. No round, no handicap, no position, no name. Nothing is kept between two questions
+(no cookies, no cache), and an answer that would send the app on to another address is not followed, so the key
+goes nowhere else. Each question gives up when nothing has come for 15 seconds, and after 25 in all; an answer
+is taken in as it comes and stopped at 2 MB.
+
+**When it does not work**, the page says which: "No internet. The course search needs it." · "The course service
+did not answer (error 503). Try again in a moment." · "The course service did not accept the key. Set the key
+again." (with the button) · "Today's 35 questions are used up (each search is one, each course opened is one). Try again tomorrow." ·
+"This course is not at the service any more. Search again." · "The answer of the course service could not be
+read. Try again later." · "The course service found too much for one answer. Type more of the name." The reason is
+written at the top of the page, and the page goes there (a list of thirty may be scrolled away from it). **How
+it looks:** something that failed is a card with the red triangle (also "The key could not be saved"); no
+internet is a grey card with the crossed-out waves; a hint what to type ("Type at least two letters of the
+name.", "Paste the key first.") is an orange line like the page.
+
+**Questions on their way.** A new search drops a course that is still being fetched (it is not shown over the
+new list); closing the search drops both, so nothing answers into a closed page. On the Mac, Cancel (and Escape)
+on "Course found" and on the key page go one page back; on the search itself they close it.
+
+**Tried against the real service (26 Dec 2026, with his key):** the key goes as `Authorization: Bearer …`; a
+search answers `{"courses":[…]}` with ids of eight small letters and digits; a course answers wrapped in
+`{"course":{…}}`, every hole with `par`, `yardage`, `meters` and `handicap`; no key or a wrong one answers 401.
+One course that was already in the app from the club's own card came back the same in every number (both
+ratings and slopes, 18 pars, 18 indexes, 36 lengths). The whole path — search, course, "Use this course", Save —
+was run in the app itself on the simulator. What "35 a day used up" answers (taken to be 429) was not tried.
+
+Rules: `CourseSearch` in GolfCore (reading the answers, turning a course into one of the app's; tests
+`CourseSearchTests`, invented answers only — among them: a filled course gives handicap 18.4 its 22 strokes, 11
+on nine holes; a number far too big is left empty; `testARealAnswerOfTheServiceIsRead` reads a real answer from
+a file outside the repository when one is given, and is skipped otherwise). The key file and the questions: `CourseService.swift`. Screens:
+`CourseFinder.swift`. Screen test: `testFindingACourseOnTheInternet` (no key → the key page → a search → a
+course → the editor → Save).

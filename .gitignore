@@ -11,3 +11,8 @@ Bring in*.json
 Brought in*.json
 golf.json
 golf-local.json
+# The key of the course search and real answers of the service never come here (the key is one person's own;
+# the service's data is not to be passed on).
+Course search key*.txt
+*.key
+real-answers/

@@ -13,6 +13,24 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.4", date: "26 Dec 2026", new: [
+            "A new course from the internet: in Courses, \"Add a course\" now has \"Find the course on the internet\". Type the club's name (one word is enough), tap Search, and tap your course in the list.",
+            "The course found shows its tees with course rating, slope and metres. When the service has men's and ladies' tees, you choose which list to take.",
+            "\"Use this course\" fills the page with the name, the place, every tee and every hole with par, index and metres. One line says how much came in, what is missing, and when it replaced numbers already on the page. Nothing is saved until you press Save; Cancel throws it away.",
+            "Lengths the service has only in yards are turned into metres. A number that cannot be right (a par of 9, a slope of 0) is left empty, never taken.",
+            "When two tees give a hole another par or index, the first tee's are taken, and the line names the holes: check those against the card.",
+            "Only numbers you can see on the page come in. The service's own ratings of each nine are not taken; nine holes get half of the 18-hole figure, as before.",
+            "The service does not have every course. When yours is missing, the page says so, and the course is typed or read from the card's photo as before.",
+            "The courses come from the free service golfcourseapi.com. Only the words you type, the course you tap and the key of the search are sent there — no round, no handicap, no position.",
+            "Settings has a new row \"Course search\": it says whether the key of the search is saved, and opens a page to paste a key, get a free one, or remove it. The key is kept in the app's iCloud folder, so one device is enough.",
+            "When the search does not work, the page says why, at the top, with the red triangle (no internet: the crossed-out waves): no answer, the key not accepted, too much found, or today's 35 questions used up. Each search is one question, and each course opened is one.",
+            "A key set on another device comes by itself through iCloud. Until it is there, the search says so and has \"Look again\".",
+            "How it works: the part Courses names the search. Signs in this app names the globe; the compass now stands for any page that opens in your browser; the red triangle and the crossed-out waves also stand for a search that failed.",
+        ], changed: [
+            "The editor of a new course has two buttons under the name instead of one: \"Find the course on the internet\" and \"Read the card from a photo\".",
+            "Settings has a new orange heading \"Courses\" above iCloud.",
+            "An empty Courses page now reads \"No course yet. Add the first one: find it on the internet, or use its scorecard.\"",
+        ], fixed: []),
         ChangeEntry(version: "0.3", date: "26 Dec 2026", new: [
             "The hole's picture: under the numbers on the hole screen is Apple's satellite picture of the hole, tee on the left, green on the right, with a white line from tee to green that follows the bends.",
             "A tap on the picture shows the hole over the whole screen, tee at the bottom. There you can move and pinch it; \"Whole hole\" puts it back.",

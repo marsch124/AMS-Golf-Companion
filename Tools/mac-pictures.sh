@@ -49,5 +49,13 @@ shot 51-hole-picked -look:dark -open:hole -picked
 shot 52-bigmap -look:light -open:hole -sheet:bigmap
 shot 53-place -look:light -open:course -sheet:place
 shot 54-holenote -look:dark -open:hole -sheet:holenote
+# 0.4: the course search (invented answers, never the internet), the course found, the key page, the editor filled.
+shot 55-find -look:light -noRound -open:courses -sheet:find -find:results
+shot 56-found -look:dark -noRound -open:courses -sheet:find -find:course
+shot 57-key -look:light -open:settings -sheet:key
+shot 58-filled -look:light -noRound -open:courses -sheet:find -find:use
+shot 59-nokey -look:dark -noRound -open:courses -sheet:find -find:nokey
+shot 60-failed -look:light -noRound -open:courses -sheet:find -find:used
+shot 61-offline -look:dark -noRound -open:courses -sheet:find -find:offline
 kill $CAF 2>/dev/null || true
 ls "$OUT" | wc -l

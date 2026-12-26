@@ -347,6 +347,57 @@ final class GolfUITests: XCTestCase {
         XCTAssertTrue(el(app, "courses-add").waitForExistence(timeout: 5), "Cancel throws the reading away")
     }
 
+    /// 0.4: a new course found on the internet (an invented answer, never the internet). Without a key the search
+    /// says so and the key page takes one; then a search, a tap on a course, "Use this course" — the editor is
+    /// filled, nothing is saved until Save, and after Save the course is in the list.
+    func testFindingACourseOnTheInternet() {
+        let app = launch(["-open", "courses"])
+        XCTAssertTrue(el(app, "courses-add").waitForExistence(timeout: 20))
+        el(app, "courses-add").tap()
+        XCTAssertTrue(el(app, "editor-find").waitForExistence(timeout: 5))
+        el(app, "editor-find").tap()
+        // No key on this device yet: the page says so, and "Set the key" opens the key page (Cancel and Save).
+        XCTAssertTrue(el(app, "find-needs-key").waitForExistence(timeout: 10))
+        el(app, "find-set-key").tap()
+        let keyField = app.textFields["key-field"]
+        XCTAssertTrue(keyField.waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "key-cancel").exists)
+        // The look for the key takes a moment: waited for, not read at once.
+        let state = el(app, "key-state")
+        let noKey = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'No key yet'"), object: state)
+        XCTAssertEqual(XCTWaiter().wait(for: [noKey], timeout: 10), .completed, state.label)
+        // Save without a key says so in words; a key is saved.
+        el(app, "key-save").tap()
+        XCTAssertTrue(el(app, "key-problem").waitForExistence(timeout: 5))
+        keyField.tap(); keyField.typeText("SAMPLEKEY1234")
+        el(app, "key-save").tap()
+        // Back on the search, now with its key.
+        let field = app.textFields["find-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(el(app, "find-needs-key").waitForExistence(timeout: 2))
+        field.tap(); field.typeText("b")
+        el(app, "find-go").tap()
+        XCTAssertTrue(el(app, "find-problem").waitForExistence(timeout: 5), "one letter is too little, and the page says so")
+        field.tap(); field.typeText("irch")
+        el(app, "find-go").tap()
+        XCTAssertTrue(el(app, "find-row-b1rchh1l").waitForExistence(timeout: 10))
+        XCTAssertTrue(el(app, "find-row-b1rchsh0").exists)
+        el(app, "find-row-b1rchh1l").tap()
+        // The course found, with its tees; "Use this course" fills the editor.
+        XCTAssertTrue(el(app, "found-use").waitForExistence(timeout: 10))
+        XCTAssertEqual(el(app, "found-name").label, "Birch Hill Golf Club")
+        XCTAssertTrue(el(app, "found-ladies").exists)
+        el(app, "found-use").tap()
+        let said = el(app, "editor-find-result")
+        XCTAssertTrue(said.waitForExistence(timeout: 5))
+        XCTAssertTrue(said.label.contains("18 holes, 3 tees"), said.label)
+        XCTAssertEqual(app.textFields["editor-name"].value as? String, "Birch Hill Golf Club")
+        XCTAssertEqual(app.textFields["editor-metres-1"].value as? String, "340")
+        XCTAssertTrue(app.segmentedControls["editor-par-2"].buttons["5"].isSelected)
+        el(app, "editor-save").tap()
+        XCTAssertTrue(app.staticTexts["Birch Hill Golf Club"].waitForExistence(timeout: 5), "saved: the course is in the list")
+    }
+
     /// 0.3 on the hole screen: the hole's picture with the metres to the green, the player's note for the hole,
     /// and "Picked up" — which writes the strokes that give no points and shows on the card.
     func testTheHoleScreenHasItsPictureNoteAndPickedUp() {
