@@ -1,0 +1,10 @@
+AMS Golf Companion 0.2 — Mac
+
+NEW: Rules help — what to do in twelve situations on the course, in three or four plain lines each.
+
+1. First screen: three buttons side by side now — Courses, Rules help (brown), Settings. Click Rules help.
+2. The list: twelve situations, each with what it costs under its name. Click one to read its few lines.
+3. The button under the lines opens the official rule at randa.org in your browser.
+4. Settings → How it works has a part "Rules help"; Signs in this app names the brown and the compass.
+
+Everything else is as in 0.1.

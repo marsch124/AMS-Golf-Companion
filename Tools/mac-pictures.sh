@@ -1,7 +1,7 @@
 #!/bin/bash
 # Quiet pictures of the Mac app with invented sample data: each page opens by itself (launch arguments),
 # behind the other windows, and closes again. Needs no click and no fingerprint.
-#   Tools/mac-pictures.sh <built .app> <out-folder>
+#   Tools/mac-pictures.sh <built .app> <out-folder>          (ONLY="41,49" in front: just those pictures)
 # Build the copy under its own name and without the sandbox first (a copy with the real name shares the
 # real app's folder):
 #   xcodebuild build -project AMSGolfCompanion.xcodeproj -scheme AMSGolfCompanion -destination 'platform=macOS' \
@@ -17,6 +17,8 @@ swiftc -O "$HERE/winid.swift" -o "$WINID"
 caffeinate -d -t 300 & CAF=$!
 shot() {
   n=$1; shift
+  # ONLY="41,49,50" takes just those pictures (a release looks at its changed pages only).
+  if [ -n "${ONLY:-}" ] && ! echo ",$ONLY," | grep -q ",${n%%-*},"; then return; fi
   # Joined arguments (-open:hole): a bare word would be taken for a file to open, and no window would show.
   open -g -n "$APP" --args -ApplePersistenceIgnoreState YES -demo "$@"; sleep 4
   PID=$(pgrep -n -f "$APP/Contents/MacOS/AMSGolfCompanion" || true)
@@ -35,5 +37,7 @@ shot 45-settings -look:dark -open:settings
 shot 46-start -look:light -noRound -sheet:start
 shot 47-handicap -look:dark -sheet:handicap
 shot 48-editor -look:light -open:course -sheet:editor
+shot 49-rules -look:light -open:rules
+shot 50-rule -look:dark -open:rule
 kill $CAF 2>/dev/null || true
 ls "$OUT" | wc -l

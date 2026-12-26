@@ -219,6 +219,13 @@ struct HoleScreen: View {
         }
         .inlineTitle()
         .toolbar {
+            // Rules help in the middle of a hole: nothing is saved by looking, and the numbers typed here are
+            // kept on this device at every change, so they are on the screen again on the way back.
+            ToolbarItem(placement: .primaryAction) {
+                Button { nav.open(.rules) } label: { Text("Rules").fontWeight(.semibold) }
+                    .tint(Theme.rules)
+                    .accessibilityIdentifier("hole-rules")
+            }
             ToolbarItem(placement: .primaryAction) {
                 // The word, not only a symbol: a toolbar shows a Label as its icon alone.
                 Button { openCard() } label: { Text("Card").fontWeight(.semibold) }

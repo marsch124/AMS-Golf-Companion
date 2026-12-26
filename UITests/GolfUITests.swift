@@ -84,6 +84,40 @@ final class GolfUITests: XCTestCase {
         #endif
     }
 
+    /// Rules help opens in the middle of a hole and from the first screen. A situation shows its lines and the
+    /// button to the official rule. Back on the hole the strokes typed there are still on the screen, and the hole
+    /// was not saved by looking.
+    func testRulesHelpOpensAndTheHoleKeepsItsNumbers() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-open", "hole"]
+        app.launch()
+        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 20))
+        let facts = el(app, "hole-facts").label
+        XCTAssertTrue(el(app, "hole-running").exists)
+        let running = el(app, "hole-running").label
+        el(app, "hole-strokes-plus").tap()
+        let typed = el(app, "hole-strokes").label
+        el(app, "hole-rules").tap()
+        XCTAssertTrue(el(app, "rules-row-lost").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "rules-row-drop").exists, "all twelve are in the list")
+        el(app, "rules-row-water").tap()
+        XCTAssertTrue(el(app, "rule-line-0").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "rule-cost").label.contains("penalty stroke"))
+        XCTAssertTrue(el(app, "rule-official").exists, "the button to the official rule")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(el(app, "rules-row-lost").waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 5))
+        XCTAssertEqual(el(app, "hole-facts").label, facts, "back on the same hole")
+        XCTAssertEqual(el(app, "hole-strokes").label, typed, "with the strokes typed before")
+        XCTAssertEqual(el(app, "hole-running").label, running, "the hole was not saved by looking: the round's line is as before")
+        // The first screen has it too.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(el(app, "home-rules").waitForExistence(timeout: 5))
+        el(app, "home-rules").tap()
+        XCTAssertTrue(el(app, "rules-row-lost").waitForExistence(timeout: 5))
+    }
+
     /// A save that cannot be kept (a newer version of the app has saved the data) says "Not saved" on the very
     /// page with Save, and that page stays open with what was typed; "Next hole" stays on its hole.
     func testARefusedSaveSaysSoAndKeepsThePageOpen() {

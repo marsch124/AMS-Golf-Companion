@@ -73,6 +73,7 @@ enum Route: Hashable {
     case hole(String), card(String), round(String)
     case courses, course(String)
     case settings, guide, whatsNew, copies
+    case rules, rule(String)
 }
 
 /// Where the app is: the pages on top of the first screen.
@@ -109,6 +110,8 @@ struct RootView: View {
                     case .guide: GuideView()
                     case .whatsNew: WhatsNewView()
                     case .copies: SafetyCopiesScreen()
+                    case .rules: RulesHelpScreen()
+                    case .rule(let id): RuleScreen(id: id)
                     }
                 }
         }
@@ -124,7 +127,8 @@ struct RootView: View {
         }
     }
 
-    /// `-open hole|card|round|old|courses|course|settings|guide|whatsnew|copies`: opens on that page (pictures and screen tests).
+    /// `-open hole|card|round|old|courses|course|settings|guide|whatsnew|copies|rules|rule`: opens on that page (pictures and screen tests).
+    /// `-open rule -rule <id>` opens that situation of Rules help (without `-rule`: water).
     private func openForPictures() {
         guard !opened else { return }
         opened = true
@@ -144,6 +148,8 @@ struct RootView: View {
         case "guide": nav.path = [.settings, .guide]
         case "whatsnew": nav.path = [.settings, .whatsNew]
         case "copies": nav.path = [.settings, .copies]
+        case "rules": nav.path = [.rules]
+        case "rule": nav.path = [.rules, .rule(LaunchArg.value("-rule") ?? "water")]
         default: break
         }
     }

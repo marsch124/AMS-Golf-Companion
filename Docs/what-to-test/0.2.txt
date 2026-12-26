@@ -1,0 +1,19 @@
+AMS Golf Companion 0.2 — iPhone and iPad
+
+NEW: Rules help — what to do in twelve situations on the course, in three or four plain lines each.
+
+1. First screen: three buttons side by side now — Courses, Rules help (brown), Settings. Tap Rules help.
+2. The list: twelve situations, each with what it costs under its name (free drop, 1 or 2 penalty strokes).
+   Lost ball or out of bounds · Provisional ball · Water and penalty areas · Unplayable ball ·
+   Path, ground under repair, puddle · Plugged ball · Ball moved · Leaves, stones, rakes · In a bunker ·
+   On the green · Wrong ball · How to drop.
+3. Tap one: its few lines. The button under them opens the official rule at randa.org in your browser.
+4. While you play: start a round (or go on with one), change the strokes on a hole, then tap "Rules" at the top.
+   Read a situation, go back: the strokes you typed are still there and the hole is not saved yet.
+5. Rules help works without internet; only the button to the official rule needs it.
+6. Settings → How it works has a part "Rules help"; Signs in this app names the brown and the compass.
+
+Please tell me: is a situation missing that you meet often? Is a line unclear or wrong at your club?
+
+The lines are a reminder in plain words, not the rule book: the club's local rules come first.
+Everything else is as in 0.1.

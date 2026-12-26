@@ -1,6 +1,6 @@
 # AMS Golf Companion — written specification
 
-Version 0.1 (2) · 26 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
+Version 0.2 (3) · 26 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
 The truth is the code; this document says in words what the code does. All examples are invented.
 
 ## 1. What the app is
@@ -18,10 +18,10 @@ Three screens carry the app:
 2. **The card** (blue) — every hole of the round in one list.
 3. **Your round** (violet) — the round against your handicap.
 
-Around them: the first screen, Start a round, Courses (orange), Settings with your handicap (plum), How it works,
-What's new.
+Around them: the first screen, Start a round, Courses (orange), Rules help (brown, new in 0.2 — section 15),
+Settings with your handicap (plum), How it works, What's new.
 
-Not in 0.1: reading rounds from Garmin; adding a course from the internet or from a photo of its scorecard; views
+Not in 0.2: reading rounds from Garmin; adding a course from the internet or from a photo of its scorecard; views
 over several rounds (putts over time, per course, the year).
 
 ## 2. Colours and signs
@@ -33,6 +33,7 @@ over several rounds (putts over time, per course, the year).
 | Violet | Your round against your handicap |
 | Orange | Courses |
 | Plum | Your handicap |
+| Brown | Rules help (0.2) |
 | Gold star | Stableford points |
 | Grey-blue | iCloud, saving, rounds brought in from notes; How it works and What's new |
 | Red | Alarm only: something could not be saved or read |
@@ -47,7 +48,8 @@ with a ball, on calm green; opaque).
 
 "Signs in this app" (How it works) lists every mark: minus and plus (one fewer, one more), the gold star (points),
 the green plus in a circle (strokes you get on this hole), the three fairway marks (arrow up-left = left, tick = hit,
-arrow up-right = right), the six colours, the tray with an arrow (a round brought in from notes), the grey cloud
+arrow up-right = right), the six colours of the parts (brown = Rules help since 0.2), the compass (opens the
+official rule in the browser; 0.2), the tray with an arrow (a round brought in from notes), the grey cloud
 (a line about iCloud), the red triangle (alarm). The tick means "fairway hit" and nothing else: a chosen button is
 shown by full colour, never by a tick.
 
@@ -70,7 +72,8 @@ From top to bottom:
   not typed a second time.
 - **Handicap** row: the value in force today, the day it was read in Min Golf, and — when that day is more than 30
   days ago — "look in Min Golf and type today's". A tap opens the handicap sheet.
-- Two equal buttons: **Courses** and **Settings**.
+- Three equal buttons side by side: **Courses**, **Rules help** (0.2) and **Settings**. With larger text, as soon
+  as the longest word no longer fits in its third, the three stand one under the other; a word is never cut off.
 - **Rounds (N)**: every round, the newest first. Each row: course, day, tee, holes, strokes, points, and "N better /
   worse than your handicap". The round in progress shows its length ("9 holes") and "In progress · 4 of 9 holes", so
   it never reads as a shorter round than the card above it. A tap opens Your round (or the hole screen for the round in
@@ -106,6 +109,9 @@ used and the playing handicap. Changing the course later never changes a round a
 - The running line of the round so far.
 - The main button **Next hole** saves the hole and shows the next hole not played yet. On the last hole it reads
   **Finish round**: it saves the hole, finishes the round and shows Your round.
+- **Rules** (top right, the word, brown; 0.2) opens Rules help (section 15). Nothing is saved by looking: the
+  numbers typed on the hole are kept on this device at every change and are on the screen again on the way back,
+  and a hole not played yet stays "not played".
 - **Card** (top right, the word) opens the card. A hole whose numbers on this screen differ from what is saved
   for it (or from its starting numbers) is saved first, so the card shows it; a hole only looked at — or changed
   and put back, a slip of the finger — stays as it was ("not played", or what was saved for it). The hole screen
@@ -257,9 +263,9 @@ this device (red).
 
 Your handicap; every value typed; iCloud (state, last read, **Sync now**); Safety copies; How it works (each part
 in a few one-sentence lines, then Signs in this app — pictures follow in a later version); What's new (every
-version, newest first); the version ("AMS Golf Companion 0.1 (2)"; build 1 was never sent out).
+version, newest first); the version ("AMS Golf Companion 0.2 (3)"; 0.1 was build 2, build 1 was never sent out).
 
-## 13. Known limits of 0.1
+## 13. Known limits
 
 - A 9-hole course is played once round (no second round of the same nine as an 18).
 - A nine-hole rating of a tee cannot be typed; nine holes use half of the 18-hole figure.
@@ -272,14 +278,94 @@ version, newest first); the version ("AMS Golf Companion 0.1 (2)"; build 1 was n
   A round that was finished after the copy was made stays finished (finished never turns back), with the holes of
   the copy.
 - Running as the iPhone edition on a Mac is possible but not meant; the first screen says so.
+- Rules help is in English only, covers stroke play and Stableford (not match play), and names twelve situations,
+  not every rule. Each line is the common case in one sentence, not every exception. The lines are not updated
+  by themselves when the official rules change.
+- No "picked up" on a hole: a hole given up is typed with the strokes at which the star shows 0 points.
 
 ## 14. For tests and pictures
 
 Launch arguments: `-demo` (invented data in a temporary folder, never iCloud), `-uiTesting` (empty), `-empty`,
 `-noRound`, `-noHandicap`, `-oldHandicap`, `-broughtIn`, `-look dark|light`, `-open hole|card|round|round18|old|
-courses|course|settings|guide|whatsnew|copies`, `-sheet start|handicap|editor|note|edit`, `-testHome <name>`. A value can also be joined with a colon
+courses|course|settings|guide|whatsnew|copies|rules|rule` (`rule` opens "Water and penalty areas"; `-rule <id>` another one), `-sheet start|handicap|editor|note|edit`, `-testHome <name>`. A value can also be joined with a colon
 (`-open:hole`, `-look:dark`): on the Mac it must be, because a bare word after an argument is taken for a file to
 open and the app then shows no window. Mac pictures: `Tools/mac-pictures.sh <built .app> <out-folder>` (a copy
 built under its own name, without the sandbox; the pages open by themselves behind the other windows).
 Rule tests: `swift test --package-path Core`. A real "Bring in" file is checked with
 `BRING_IN_FILE=<path> swift test --package-path Core --filter BringInTests`.
+
+## 15. Rules help (new in 0.2)
+
+What to do in the situations a golfer meets most, in plain words, for stroke play and Stableford. Brown.
+Nothing is typed or saved on these two pages.
+
+**Where it opens:** the button **Rules help** on the first screen; the word **Rules** at the top of the hole
+screen (section 5). Both open the same list.
+
+**The list:** one line of introduction ("What to do, in plain words. Penalty strokes are added to your strokes on
+the hole."), then twelve rows — each with its own mark in a brown square, its name, and under it what it costs:
+
+| Situation | What it costs | Official rule |
+|---|---|---|
+| Lost ball or out of bounds | 1 penalty stroke | 18.2 |
+| Provisional ball | No penalty for playing it | 18.3 |
+| Water and penalty areas | Play it, or 1 penalty stroke | 17.1 |
+| Unplayable ball | 1 penalty stroke | 19.2 |
+| Path, ground under repair, puddle | Free drop | 16.1 |
+| Plugged ball | Free drop | 16.3 |
+| Ball moved | By you: 1 penalty stroke | 9.4 |
+| Leaves, stones, rakes | No penalty | 15.1 |
+| In a bunker | Touching the sand: 2 penalty strokes | 12.2 |
+| On the green | Mark, lift, clean | 13.1 |
+| Wrong ball | 2 penalty strokes | 6.3 |
+| How to drop | From knee height | 14.3 |
+
+Under the rows: the button **The official Rules of Golf** (opens randa.org in the browser) and the small print
+"A reminder, not the rule book. The club's local rules and the official Rules of Golf decide."
+
+**One situation** (a tap on its row): its mark, its name, what it costs, then three or four lines of one sentence
+each (never more than 130 letters a line), the button **The official Rule N** (opens that rule's page at randa.org:
+`https://www.randa.org/en/rog/the-rules-of-golf/rule-<whole number>`), and the same small print.
+
+**The words** live in `Core/Sources/GolfCore/RulesHelp.swift`. They are the app's own words: the official Rules of
+Golf (The R&A and USGA) are copyrighted and are never copied in — the app only links to them. The lines were
+checked against the rules in force since January 2023 on The R&A's pages (26 Dec 2026) and by a second reviewer.
+What the lines say that is not obvious:
+
+- Lost or out of bounds: 3 minutes to look; 1 penalty stroke and again from where the last shot was made; the
+  club's local rule (two penalty strokes, drop near the place or at the fairway edge beside it) only where adopted.
+- Provisional: only for a ball that may be lost outside a penalty area or out of bounds; said before the shot; ends when the first ball is found in play within 3 minutes; counts (with 1
+  penalty stroke) when the first is not found or the second is hit from nearer the hole than where the first should
+  be; picked up when the first ball is in a penalty area (then section "Water and penalty areas").
+- Penalty area: play it as it lies without penalty; or 1 penalty stroke with again-from-the-same-place, back on
+  the line, or (red only) two club-lengths from where it went in; only when the ball is found there or surely
+  went in — otherwise it is a lost ball.
+- Unplayable: the player alone decides, not in a penalty area; 1 penalty stroke with two club-lengths, back on the
+  line, or again from the same place; out of a bunker backwards costs 2 in all.
+- Free drop: made road or path, sprinkler, ground under repair, animal hole, temporary water — one club-length
+  from the nearest place of full relief; not in a penalty area; in a bunker the free drop stays in the bunker.
+- Ball moved: by the player 1 penalty stroke and back (none on the tee, while looking, marking, measuring, or by
+  accident on the green); by wind or slope played from where it stops (on the green a ball already lifted and
+  put back goes back); by someone or something else put back.
+- Leaves, stones, rakes: leaves, twigs and stones may go anywhere, sand and loose soil only on the green (ball
+  moves: 1 penalty stroke, none on the green);
+  man-made movable things may go without penalty; white out-of-bounds stakes stay.
+- Bunker: no touching the sand in front of or behind the ball, in a practice swing, on the backswing, or to test:
+  2 penalty strokes.
+- Green: mark, lift, clean, repair; flag may stay; a putt hitting another ball at rest on the green: 2 penalty strokes.
+- Wrong ball: 2 penalty strokes, its strokes do not count; not put right before the next tee shot (last hole:
+  before the card is handed in) = no points for the hole (Stableford), disqualified in stroke play.
+- Drop: knee height, inside the relief area; twice out = placed where it touched the ground the second time;
+  club-length = the longest club except the putter.
+
+**Marks:** each situation has one SF Symbol used nowhere else in the app (a rule test checks this): binoculars,
+dashed circle, drop, tree, cone, arrow down to a line, wind, leaf, beach umbrella, bubbles (clean the ball on the
+green), two arrows,
+hand pointing down. The compass on the two buttons means "opens the official rule in your browser".
+
+**Without internet** the lists and lines work (they are part of the app); only the two buttons need internet.
+
+**Tests:** `RulesHelpTests` (twelve situations, 3–4 one-sentence lines of at most 130 letters, the link of every
+rule, marks not used elsewhere, How it works and Signs name it); the screen test
+`testRulesHelpOpensAndTheHoleKeepsItsNumbers` (opens from the hole and from the first screen; back on the hole the
+typed strokes are still there and the round's running line is unchanged, so the hole was not saved).

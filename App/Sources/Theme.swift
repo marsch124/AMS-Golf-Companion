@@ -9,7 +9,8 @@ import AppKit
 // The look: Apple's own grouped pages and cards, tight spacing, Apple's text sizes, a large icon in a full-colour
 // square on every row. Each part has its own colour:
 //   green = playing (start a round, the hole, Next hole) · blue = the card · violet = your round against your
-//   handicap · orange = courses · plum = your handicap · gold star = Stableford points · grey-blue = iCloud and saving.
+//   handicap · orange = courses · plum = your handicap · brown = Rules help · gold star = Stableford points ·
+//   grey-blue = iCloud and saving.
 // Red is kept for alarms only (something could not be saved or read). No teal.
 
 extension Color {
@@ -35,6 +36,7 @@ enum Theme {
     static let round = pair(Guide.Hex.round, "9F75F5")
     static let courses = pair(Guide.Hex.courses, "F0922B")
     static let handicap = pair(Guide.Hex.handicap, "DB55BA")
+    static let rules = pair(Guide.Hex.rules, "B8804E")
     static let points = pair(Guide.Hex.points, "F2BC1B")
     static let storage = pair(Guide.Hex.storage, "8493A8")
     /// Alarms only.
@@ -132,6 +134,30 @@ struct ChoiceButton: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// Buttons side by side, each exactly as wide as the others. The row asks for as much room as its WIDEST button
+/// needs, times their number — so inside `ViewThatFits` it is chosen only when every word fits in its share.
+struct EqualRow: Layout {
+    var spacing: CGFloat = Theme.gap
+    /// Room left and right of the widest word.
+    var breath: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified) }
+        let widest = (ideal.map(\.width).max() ?? 0) + breath
+        let need = widest * CGFloat(subviews.count) + spacing * CGFloat(max(0, subviews.count - 1))
+        return CGSize(width: max(proposal.width ?? need, need), height: ideal.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let w = (bounds.width - spacing * CGFloat(subviews.count - 1)) / CGFloat(subviews.count)
+        for (i, v) in subviews.enumerated() {
+            v.place(at: CGPoint(x: bounds.minX + CGFloat(i) * (w + spacing), y: bounds.minY),
+                    proposal: ProposedViewSize(width: w, height: bounds.height))
+        }
     }
 }
 

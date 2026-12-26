@@ -5,7 +5,7 @@ import Foundation
 // 0.1 has words and signs only; pictures of the real screens follow (they are paused for every app until 31 Dec 2026).
 
 public enum Guide {
-    public static let appVersion = "0.1"
+    public static let appVersion = "0.2"
 
     /// One mark or colour with its meaning in a few plain words.
     public struct Sign: Sendable, Equatable, Identifiable {
@@ -35,6 +35,7 @@ public enum Guide {
         public static let round = "7C3AED"
         public static let courses = "E07A10"
         public static let handicap = "BF2E9C"
+        public static let rules = "8A5326"
         public static let points = "D9A400"
         public static let storage = "5B6B7F"
         public static let alarm = "D92D20"
@@ -66,6 +67,13 @@ public enum Guide {
             "The violet line says how many points better or worse than your handicap you played.",
             "Playing to your handicap is 2 points a hole: 18 on nine holes, 36 on eighteen.",
             "Older rounds brought in from your notes show their totals only.",
+        ]),
+        Part(id: "rules", title: "Rules help", symbol: "questionmark.circle.fill", hex: Hex.rules, lines: [
+            "Rules help says what to do in twelve situations, each in three or four plain lines.",
+            "Open it on the first screen, or with \"Rules\" at the top of the hole screen while you play.",
+            "The numbers you typed on the hole stay as they are.",
+            "Each situation says what it costs; the button under it opens the official rule.",
+            "It is a reminder, not the rule book: the club's local rules come first.",
         ]),
         Part(id: "courses", title: "Courses", symbol: "map.fill", hex: Hex.courses, lines: [
             "Each course has its tees with course rating and slope, and every hole with par, index and length.",
@@ -101,6 +109,8 @@ public enum Guide {
         Sign(id: "violet", symbol: "chart.bar.fill", hex: Hex.round, name: "Violet", meaning: "Your round against your handicap."),
         Sign(id: "orange", symbol: "map.fill", hex: Hex.courses, name: "Orange", meaning: "Courses."),
         Sign(id: "plum", symbol: "person.text.rectangle.fill", hex: Hex.handicap, name: "Plum", meaning: "Your handicap."),
+        Sign(id: "brown", symbol: "questionmark.circle.fill", hex: Hex.rules, name: "Brown", meaning: "Rules help."),
+        Sign(id: "web", symbol: "safari.fill", hex: Hex.rules, name: "Compass", meaning: "Opens the official rule in your browser."),
         Sign(id: "notes", symbol: "tray.and.arrow.down.fill", hex: Hex.storage, name: "Tray with an arrow", meaning: "A round brought in from your notes: totals only."),
         Sign(id: "cloud", symbol: "icloud.fill", hex: Hex.storage, name: "Grey cloud", meaning: "A line about iCloud and saving."),
         Sign(id: "alarm", symbol: "exclamationmark.triangle.fill", hex: Hex.alarm, name: "Red triangle", meaning: "Something could not be saved or read."),

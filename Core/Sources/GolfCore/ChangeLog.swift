@@ -13,6 +13,18 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.2", date: "26 Dec 2026", new: [
+            "Rules help: what to do in twelve situations you meet on the course, each in three or four plain lines.",
+            "The twelve: lost ball or out of bounds, provisional ball, water and penalty areas, unplayable ball, path or ground under repair or a puddle, plugged ball, ball moved, leaves and stones and rakes, in a bunker, on the green, wrong ball, and how to drop.",
+            "Each situation says first what it costs: no penalty, a free drop, 1 or 2 penalty strokes.",
+            "Under each one a button opens the official rule at randa.org in your browser. The words in the app are a reminder in plain words, not the rule book; the club's local rules come first.",
+            "Open it with \"Rules help\" on the first screen, or with \"Rules\" at the top of the hole screen while you play. The numbers you typed on the hole stay as they are, and nothing is saved by looking.",
+            "Rules help works without internet; only the button to the official rule needs it.",
+            "Rules help has its own colour, brown. How it works has a part for it, and Signs in this app names the brown and the compass.",
+        ], changed: [
+            "The first screen has three buttons side by side instead of two: Courses, Rules help and Settings.",
+            "The hole screen has two words at the top instead of one: Rules and Card.",
+        ], fixed: []),
         ChangeEntry(version: "0.1", date: "26 Dec 2026", new: [
             "The first version. AMS Golf Companion is your scorecard on the iPhone while you play, and a place to look at your rounds afterwards on the iPad and the Mac.",
             "Start a round: pick the course, the tee, and 9 or 18 holes. On an 18-hole course you choose holes 1–9 or 10–18 for a nine.",

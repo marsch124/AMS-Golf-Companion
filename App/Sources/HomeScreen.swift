@@ -1,7 +1,8 @@
 import SwiftUI
 import GolfCore
 
-/// The first screen (green): start a round or go on with the one in progress, your handicap, and every round.
+/// The first screen (green): start a round or go on with the one in progress, your handicap, Courses, Rules help
+/// and Settings, and every round.
 struct HomeScreen: View {
     @EnvironmentObject private var store: Store
     @EnvironmentObject private var nav: Nav
@@ -15,11 +16,11 @@ struct HomeScreen: View {
             notices
             if let playing = store.roundInProgress { goOn(playing) } else { start }
             handicapRow
-            HStack(spacing: Theme.gap) {
-                Button { nav.open(.courses) } label: { Label("Courses", systemImage: "map.fill") }
-                    .buttonStyle(TintButtonStyle(colour: Theme.courses, height: 48)).accessibilityIdentifier("home-courses")
-                Button { nav.open(.settings) } label: { Label("Settings", systemImage: "gearshape.fill") }
-                    .buttonStyle(TintButtonStyle(colour: Theme.storage, height: 48)).accessibilityIdentifier("home-settings")
+            // Three of equal size side by side; with larger text, as soon as the longest word no longer fits in
+            // its third, one under the other — never cut off.
+            ViewThatFits(in: .horizontal) {
+                EqualRow(spacing: Theme.gap) { places }
+                VStack(spacing: Theme.gap) { places }
             }
             rounds
         }
@@ -34,6 +35,17 @@ struct HomeScreen: View {
             if PictureArgs.sheet == "start" { starting = true }
             if PictureArgs.sheet == "handicap" { typingHandicap = true }
         }
+    }
+
+    // MARK: Courses, Rules help, Settings
+
+    @ViewBuilder private var places: some View {
+        Button { nav.open(.courses) } label: { Label("Courses", systemImage: "map.fill").lineLimit(1) }
+            .buttonStyle(TintButtonStyle(colour: Theme.courses, height: 48)).accessibilityIdentifier("home-courses")
+        Button { nav.open(.rules) } label: { Label("Rules help", systemImage: "questionmark.circle.fill").lineLimit(1) }
+            .buttonStyle(TintButtonStyle(colour: Theme.rules, height: 48)).accessibilityIdentifier("home-rules")
+        Button { nav.open(.settings) } label: { Label("Settings", systemImage: "gearshape.fill").lineLimit(1) }
+            .buttonStyle(TintButtonStyle(colour: Theme.storage, height: 48)).accessibilityIdentifier("home-settings")
     }
 
     // MARK: Lines about saving
