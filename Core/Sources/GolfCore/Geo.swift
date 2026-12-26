@@ -200,6 +200,14 @@ public enum GreenDistance {
     /// indoors, "Precise Location" off).
     public static let useless = 100.0
     public static func usable(accuracy: Double) -> Bool { accuracy >= 0 && accuracy <= useless }
+    /// A position older than this many seconds is where the player was, not where they stand.
+    public static let tooOld = 30.0
+    /// Is a new position worth showing? The phone sends one every second, also while the player stands still: only
+    /// a step of two metres, or a position that became good (or rough), changes the line.
+    public static func isNews(from old: (here: Spot, accuracy: Double)?, to here: Spot, accuracy: Double) -> Bool {
+        guard let old else { return true }
+        return Geo.metres(old.here, here) >= 2 || (old.accuracy > sure) != (accuracy > sure)
+    }
 
     /// "148 m to the middle of the green", "About 150 m to the middle of the green" when the position is rough,
     /// "You are not at this hole" from far away. With the green's edge (`shape`, since 0.5) and a good position:

@@ -53,6 +53,7 @@ final class GolfUITests: XCTestCase {
         // The other eight holes at par, then the round is finished and "Your round" shows.
         for _ in 0..<8 {
             XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 5))
+            sleep(1)        // a tap right after the hole appeared is taken for a double tap
             el(app, "hole-next").tap()
         }
         XCTAssertTrue(el(app, "round-strokes").waitForExistence(timeout: 5))
@@ -159,6 +160,7 @@ final class GolfUITests: XCTestCase {
         XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 5))
         XCTAssertEqual(el(app, "hole-strokes").label, "6 strokes", "the app shows what the card counted")
         // Nothing was saved by the card: the hole is saved by "Next hole".
+        sleep(1)
         el(app, "hole-next").tap()
         XCTAssertTrue(el(app, "hole-running").waitForExistence(timeout: 5))
         XCTAssertTrue(el(app, "hole-running").label.contains("6 strokes"), el(app, "hole-running").label)
@@ -255,31 +257,99 @@ final class GolfUITests: XCTestCase {
         XCTAssertFalse(el(app, "rules-row-bunker").exists)
     }
 
-    /// A save that cannot be kept (a newer version of the app has saved the data) says "Not saved" on the very
-    /// page with Save, and that page stays open with what was typed; "Next hole" stays on its hole.
-    func testARefusedSaveSaysSoAndKeepsThePageOpen() {
+    /// A newer version of the app has saved the data: a round is still played — a hole is saved, no alert — while a
+    /// course cannot be changed: that page says "Not saved" and stays open.
+    func testARoundIsPlayedWhileTheAppNeedsAnUpdate() {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-needsUpdate", "-open", "card", "-sheet", "edit"]
+        app.launchArguments = ["-demo", "-needsUpdate", "-open", "hole"]
         app.launch()
-        XCTAssertTrue(el(app, "edit-save").waitForExistence(timeout: 20))
-        el(app, "hole-strokes-plus").tap()
-        el(app, "edit-save").tap()
-        let alert = app.alerts["Not saved"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the alert shows over the open page")
-        alert.buttons["OK"].tap()
-        XCTAssertTrue(el(app, "edit-save").waitForExistence(timeout: 3), "the page stays open")
-        el(app, "edit-cancel").tap()
-
-        el(app, "card-go-on").tap()
-        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 20))
+        XCTAssertTrue(el(app, "notice-update").exists, "the screen says where the round is kept")
         let facts = el(app, "hole-facts").label
-        el(app, "hole-strokes-plus").tap()
-        let typed = el(app, "hole-strokes").label
+        sleep(1)
         el(app, "hole-next").tap()
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the alert shows on the hole screen too")
+        XCTAssertTrue(waits { self.el(app, "hole-facts").label != facts }, "the next hole shows")
+        XCTAssertFalse(app.alerts["Not saved"].exists)
+        app.terminate()
+
+        app.launchArguments = ["-demo", "-needsUpdate", "-open", "hole", "-sheet", "holenote"]
+        app.launch()
+        XCTAssertTrue(el(app, "holenote-save").waitForExistence(timeout: 20))
+        let box = app.textViews["holenote-text"]
+        XCTAssertTrue(box.waitForExistence(timeout: 5))
+        box.tap(); box.typeText("Aim left")
+        el(app, "holenote-save").tap()
+        let alert = app.alerts["Not saved"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "a note belongs to the course: not saved, and said so")
         alert.buttons["OK"].tap()
-        XCTAssertEqual(el(app, "hole-facts").label, facts, "the screen stays on its hole")
-        XCTAssertEqual(el(app, "hole-strokes").label, typed, "with the strokes typed")
+        XCTAssertTrue(el(app, "holenote-save").waitForExistence(timeout: 3), "the page stays open")
+    }
+
+    /// The real path of a round on a device that needs an update (no sample data): `Tools/update-check.sh` puts a
+    /// file "from a newer version" into the app on a simulator, runs this, then reads the app's files.
+    func testRealRoundWhileTheAppNeedsAnUpdate() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("runs on a simulator only")
+        #else
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["NEEDS_UPDATE"] == "1", "run by Tools/update-check.sh")
+        let app = XCUIApplication()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(el(app, "home-start").waitForExistence(timeout: 30))
+        el(app, "home-start").tap()
+        XCTAssertTrue(el(app, "start-go").waitForExistence(timeout: 5))
+        el(app, "start-go").tap()
+        XCTAssertTrue(el(app, "notice-update").waitForExistence(timeout: 5))
+        sleep(1)
+        el(app, "hole-strokes-plus").tap()
+        el(app, "hole-next").tap()
+        XCTAssertTrue(el(app, "hole-running").waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(el(app, "home-go-on").waitForExistence(timeout: 30), "the round is still there after the app was stopped")
+        el(app, "home-go-on").tap()
+        XCTAssertTrue(el(app, "hole-running").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "hole-running").label.hasPrefix("After 1 hole: 5 strokes"), el(app, "hole-running").label)
+        #endif
+    }
+
+    private func waits(_ seconds: Double = 5, _ what: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end { if what() { return true }; usleep(200_000) }
+        return what()
+    }
+
+    /// Wrong taps on the course: a double tap on "Next hole" saves one hole, not two; "Picked up" tapped twice
+    /// brings the counted strokes back; a score saved by mistake can be taken away.
+    func testWrongTapsDoNoHarm() {
+        let app = launch()
+        XCTAssertTrue(el(app, "home-start").waitForExistence(timeout: 20))
+        el(app, "home-start").tap()
+        XCTAssertTrue(el(app, "start-go").waitForExistence(timeout: 5))
+        el(app, "start-go").tap()
+        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 5))
+        sleep(1)
+        el(app, "hole-strokes-plus").tap()
+        let counted = el(app, "hole-strokes").label
+        el(app, "hole-picked-up").tap()
+        XCTAssertNotEqual(el(app, "hole-strokes").label, counted)
+        el(app, "hole-picked-up").tap()
+        XCTAssertEqual(el(app, "hole-strokes").label, counted, "the counted strokes are back")
+
+        el(app, "hole-next").doubleTap()
+        XCTAssertTrue(el(app, "hole-running").waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertTrue(el(app, "hole-running").label.hasPrefix("After 1 hole:"), el(app, "hole-running").label)
+
+        el(app, "hole-card").tap()
+        XCTAssertTrue(el(app, "card-hole-1").waitForExistence(timeout: 5))
+        el(app, "card-hole-1").tap()
+        XCTAssertTrue(el(app, "edit-clear").waitForExistence(timeout: 5))
+        el(app, "edit-clear").tap()
+        let away = app.buttons["Take it away"]
+        XCTAssertTrue(away.waitForExistence(timeout: 5))
+        away.tap()
+        XCTAssertTrue(waits { self.el(app, "card-hole-1").label.contains("not played") }, "hole 1 counts as not played")
     }
 
     private func realStart() throws {

@@ -112,7 +112,6 @@ struct HomeScreen: View {
                 } else {
                     Button { starting = true } label: { Label("Start a round", systemImage: "flag.fill") }
                         .buttonStyle(MainButtonStyle(colour: Theme.play)).accessibilityIdentifier("home-start")
-                        .disabled(store.needsUpdate)
                 }
             }
         }

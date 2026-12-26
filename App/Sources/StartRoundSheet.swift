@@ -11,6 +11,8 @@ struct StartRoundSheet: View {
     @State private var teeID = ""
     @State private var part = RoundPart.first9
     @State private var ready = false
+    /// Start was pressed and the round is there: a second tap does nothing.
+    @State private var begun = false
 
     private var courses: [Course] { store.data.liveCourses.filter(\.canBePlayed) }
     private var course: Course? { courses.first { $0.id == courseID } }
@@ -22,6 +24,10 @@ struct StartRoundSheet: View {
                 PartHeading(text: "Course", colour: Theme.play).padding(.leading, 4)
                 ForEach(courses) { c in
                     ChoiceButton(title: c.place.isEmpty ? c.name : "\(c.name) · \(c.place)", symbol: nil, chosen: c.id == courseID, colour: Theme.play, id: "start-course-\(c.id)") { pick(c) }
+                }
+                // A course that is missing from the list says why.
+                ForEach(store.data.liveCourses.filter { !$0.canBePlayed }) { c in
+                    NoticeLine(text: "\(c.name): \(c.missing ?? "") Finish it in Courses to play there.")
                 }
                 if let course {
                     PartHeading(text: "Tee", colour: Theme.play).padding(.top, 4).padding(.leading, 4)
@@ -103,7 +109,8 @@ struct StartRoundSheet: View {
     }
 
     private func begin() {
-        guard let course, let tee, let round = store.startRound(course: course, tee: tee, part: part) else { return }
+        guard !begun, let course, let tee, let round = store.startRound(course: course, tee: tee, part: part) else { return }
+        begun = true
         dismiss()
         nav.open(.hole(round.id))
     }

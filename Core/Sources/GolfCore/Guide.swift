@@ -5,7 +5,7 @@ import Foundation
 // 0.1 has words and signs only; pictures of the real screens follow (they are paused for every app until 31 Dec 2026).
 
 public enum Guide {
-    public static let appVersion = "0.5"
+    public static let appVersion = "0.6"
 
     /// One mark or colour with its meaning in a few plain words.
     public struct Sign: Sendable, Equatable, Identifiable {
@@ -53,7 +53,7 @@ public enum Guide {
             "The star beside it shows your Stableford points for the hole.",
             "Putts start at 2; fairway asks where your tee shot ended, but not on a par 3.",
             "\"Picked up\" is one tap for a hole you do not play out: it counts the strokes that give no points.",
-            "\"Next hole\" saves the hole and moves on.",
+            "\"Next hole\" saves the hole and moves on; a second tap right after it does nothing.",
         ]),
         Part(id: "picture", title: "The hole's picture", symbol: "location.fill", hex: Hex.play, lines: [
             "Under the numbers is a satellite picture of the hole, with a white line from tee to green.",
@@ -71,7 +71,7 @@ public enum Guide {
         Part(id: "card", title: "The card", symbol: "list.number", hex: Hex.card, lines: [
             "Every hole in one list: par, strokes, points and putts.",
             "The last rows are the totals; while you play they say \"so far\" and count the holes played.",
-            "Tap a hole to change it.",
+            "Tap a hole to change it, or to take its score away when it was saved by mistake.",
             "Opening the card saves the hole when you changed its numbers; a hole only looked at stays open.",
             "A round started by mistake is removed here with \"Remove this round\".",
         ]),
@@ -112,6 +112,7 @@ public enum Guide {
         Part(id: "data", title: "Your data", symbol: "icloud.fill", hex: Hex.storage, lines: [
             "Everything is kept in iCloud and shows on your iPhone, iPad and Mac.",
             "Every hole is saved on the iPhone at once, also without internet.",
+            "A round can be played on a device that still needs an update; it is sent on after the update.",
             "A safety copy is made each day you use the app; Settings can put one back.",
             "The app's folder shows in iCloud Drive and in Files as AMS Golf Companion.",
         ]),
@@ -125,6 +126,7 @@ public enum Guide {
         Sign(id: "fairway-hit", symbol: "checkmark", hex: Hex.play, name: "Tick", meaning: "Your tee shot ended on the fairway."),
         Sign(id: "fairway-right", symbol: "arrow.up.right", hex: Hex.play, name: "Arrow up and right", meaning: "Your tee shot ended right of the fairway."),
         Sign(id: "picked-up", symbol: "hand.raised.fill", hex: Hex.play, name: "Raised hand", meaning: "Picked up: the hole was not played out and gives no points."),
+        Sign(id: "eraser", symbol: "eraser.fill", hex: Hex.play, name: "Eraser", meaning: "Takes the score of a hole away: it counts as not played again."),
         Sign(id: "hole-line", symbol: "line.diagonal", hex: Hex.play, name: "White line", meaning: "On a hole's picture: the way from the tee to the green; the white dots are its two ends."),
         Sign(id: "green-edge", symbol: "circle", hex: Hex.play, name: "Thin white ring", meaning: "On a hole's picture: the edge of the green. Front and back are measured to it."),
         Sign(id: "where", symbol: "location.fill", hex: Hex.play, name: "Arrow head, and the blue dot", meaning: "Where you stand, and the metres from there to the green: to its middle, and to its front and back where its edge is known."),

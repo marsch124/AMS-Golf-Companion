@@ -314,10 +314,9 @@ Protections (the same as in the other AMS apps):
 1. A device with nothing on it never writes an empty file over the real one.
 2. A file that exists in iCloud but is not on the device yet is waited for, never replaced.
 3. A damaged file is kept untouched under Safety copies; you decide what happens.
-4. A file saved by a newer version of the app is never written by an older one ("Update this device first"). A
-   change tried on the older device is answered with the alert "Not saved", shown on the very page with Save:
-   that page (course, handicap, hole, note, start a round) stays open with everything typed, "Next hole" stays on
-   its hole with its numbers, and nothing is removed or finished. The card can still be opened to look at.
+4. A file saved by a newer version of the app is never written by an older one. Since 0.6 a round can be played
+   all the same (section 27). Any other change tried on the older device (course, a hole's note, handicap) is
+   answered with the alert "Not saved", shown on the very page with Save, which stays open with everything typed.
    On the Mac the app has one window (no "New Window").
 5. When two devices write at the same moment, iCloud's set-aside copy is merged in.
 6. After a change of iCloud account the old device copy is set aside, never merged into the new account.
@@ -938,3 +937,35 @@ nothing is taken or remembered. Rounds already played keep their own card.
 
 Rules: `CourseCheck.swift` (tests in `MapHolesTests`). Screens: `CourseCheckPage` in `CourseFinder.swift`.
 Screen test: `testCheckingACourseAgainstTheInternet` (Change → check → a course → a switch → Take → Save).
+
+## 27. Nothing goes wrong on the course (new in 0.6)
+
+A whole round was gone through for what can go wrong. What changed:
+
+- **A device that needs an update still scores.** When a newer version of the app has saved the shared file
+  (`needsUpdate`), starting a round, saving, changing and taking away a hole, the round's note, finishing and
+  removing a round all work. The rounds changed that way are written at once to a file of their own on this device,
+  `golf-waiting.json` (outside iCloud; `writeWaitingRounds`), because this older version may write neither the shared
+  file nor its own full copy then. Every start lays that file into the data (newest save of each hole wins). After
+  the update the first save of this device's own copy holds the rounds too; the file is then removed and the shared
+  file gets them. A file that cannot be read is set aside, never written over. The first screen and the hole screen
+  say where the round is kept. Courses, notes for holes, the handicap and safety copies wait for the update.
+  Limit: a round **begun by the newer version** and played on here loses what that version added to rounds, if
+  anything.
+- **A double tap on Next hole** counts once: for 0.8 seconds after a hole has come on the screen the button does
+  nothing. (It stays under the finger, and a second tap saved the next hole at par, or finished the round.)
+- **Picked up, tapped twice**, brings back the strokes and putts counted before.
+- **Not played: take the score away** (eraser) on the page "Change hole N", for a hole that has a score; asks first.
+  The hole keeps the time of the removal, so an older copy on another device does not bring the score back.
+- **Each page opens once**, however quickly its button is tapped twice (`Nav.open`).
+- **Start a round** names each course that cannot be played yet with what is missing, and answers with "Not saved"
+  and the reason when no round can start (one is being played already, perhaps from another device).
+- **The position**: every reading is taken (no 2-metre filter: a player standing still got no better position), the
+  iPhone may not pause reading by itself, a failed or useless reading (over 100 m off) leaves the last one for up to
+  30 seconds (`GreenDistance.tooOld`), a rough one (over 15 m off) replaces a good one only after 10 seconds, and reading stops the moment the app leaves the screen. The line changes only for a step
+  of 2 metres or when the position becomes good or rough (`GreenDistance.isNews`).
+- **An index or a length that was missing** when the round started is filled in when the round gets its strokes; one
+  that was there is never changed.
+
+Rules: `DataGuard.waitingRounds` / `takingIn`, `GreenDistance.isNews`; tests `HardeningTests`. Screen tests:
+`testARoundIsPlayedWhileTheAppNeedsAnUpdate`, `testWrongTapsDoNoHarm`.

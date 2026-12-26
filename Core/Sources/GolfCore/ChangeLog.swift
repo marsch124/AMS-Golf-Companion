@@ -13,6 +13,24 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.6", date: "26 Dec 2026", new: [
+            "A round can be played on a device that still needs an update. Before, once a newer version of the app had saved your data on another device, this one saved nothing: no scoring. Now the round is kept on this device, and it is joined with the rest after the update. Courses and the handicap still wait for the update.",
+            "A score saved by mistake can be taken away: on the card, tap the hole, then \"Not played: take the score away\". It asks first. The hole counts as not played again, on all your devices.",
+            "\"Start a round\" names the courses that cannot be played yet and says what is missing. Before, they were left out without a word.",
+        ], changed: [
+            "The line about iCloud without internet now says first that your changes are saved on this device.",
+            "The position is no longer read the moment the app leaves the screen, which saves battery.",
+            "How it works and Signs in this app name the new things: the second tap that does nothing, the eraser, and a round played before an update.",
+        ], fixed: [
+            "A double tap on \"Next hole\" saved two holes: the second at par, without a stroke played. On the last hole but one it even finished the round. A tap within a second after a new hole appears now does nothing.",
+            "\"Picked up\" tapped by mistake lost the strokes you had counted. A second tap now brings strokes and putts back.",
+            "The distance to the green could stay on \"Finding where you stand…\" or \"About\" while you stood still, because the iPhone kept its better position until you walked. It is now taken at once.",
+            "The iPhone could stop reading the position by itself while you waited on a tee. It no longer does.",
+            "One failed reading (under trees) took the metres away at once. The last good position now stays for up to 30 seconds.",
+            "A quick double tap on \"Go on with your round\" opened the hole screen twice, and the app could then open on the wrong hole.",
+            "\"Start round\" did nothing when a round had begun on another device in the meantime. It now says so.",
+            "When a round gets its strokes only after it began, an index or a length that had been missing now also shows on its holes.",
+        ]),
         ChangeEntry(version: "0.5", date: "26 Dec 2026", new: [
             "Holes on the map by themselves: a course you take from the internet now gets its tees, greens and bends from OpenStreetMap, where the course is drawn there. The page says, for example, \"From OpenStreetMap: 18 of 18 holes placed.\" No tapping 18 holes — but look at them once on \"Place the holes\": a map drawn by many hands can be wrong.",
             "For a course you already have: \"Place the holes on the map\" has the new button \"Fetch the holes from OpenStreetMap\". Move the picture onto the course first (Find does it by the course's name), then tap the button. Look at the holes, then Save.",

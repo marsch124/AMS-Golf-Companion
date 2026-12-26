@@ -231,7 +231,12 @@ public extension Round {
         let (strokes, why) = RoundMaker.playing(course: course, tee: tee, numbers: numbers, index: handicap)
         let card = RoundMaker.card(course: course, tee: tee, numbers: numbers, playing: strokes)
         guard card.count == holes.count else { return }
-        for i in holes.indices { holes[i].received = card[i].received }
+        for i in holes.indices {
+            holes[i].received = card[i].received
+            // An index or a length that was missing when the round started is filled in; one that was there stays.
+            if holes[i].index == 0 { holes[i].index = card[i].index }
+            if holes[i].metres == nil { holes[i].metres = card[i].metres }
+        }
         handicapIndex = handicap; playingHandicap = strokes; noStrokes = why?.rawValue ?? ""
         settlePickedUp()
         meta.touch(now)

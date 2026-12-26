@@ -54,6 +54,18 @@ public enum DataGuard {
         return Restored(data: out, removed: removed, broughtBack: back)
     }
 
+    /// The rounds changed on this device while a newer version of the app has the shared file: that file is not
+    /// written by this older version, so they are kept on this device by themselves until the app is updated.
+    /// Only rounds — nothing else can be changed then.
+    public static func waitingRounds(_ data: GolfData, ids: Set<String>) -> GolfData {
+        GolfData(rounds: data.rounds.filter { ids.contains($0.id) })
+    }
+    /// Rounds kept that way, laid into the data: newest save of each hole, as between two devices.
+    /// Courses and handicap values stay exactly as they are.
+    public static func takingIn(waiting: GolfData, _ data: GolfData) -> GolfData {
+        GolfData.merged(data, GolfData(rounds: waiting.rounds))
+    }
+
     /// The proof before a file is written: the bytes decode again and hold the same number of every kind of record
     /// as what is in memory. Nothing that fails this is written.
     public static func bytesHold(_ bytes: Data, _ data: GolfData) -> Bool {

@@ -36,6 +36,8 @@ struct HoleEntry: View {
     @Binding var fairway: Fairway?
     /// The ball was picked up: the hole counts the strokes that give no points, and no putts.
     @Binding var pickedUp: Bool
+    /// What was counted before "Picked up" was tapped: a second tap (a slip of the finger) brings it back.
+    @State private var before: (hole: Int, strokes: Int, putts: Int)?
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -139,13 +141,20 @@ struct HoleEntry: View {
     /// The strokes change; the putts never stay above strokes − 1. Counting strokes means the hole is played out.
     private func set(_ new: Int) {
         pickedUp = false
+        before = nil
         strokes = StrokeCount.fitting(new)
         putts = Putts.fitting(putts, strokes: strokes)
     }
-    /// "Picked up": the strokes become the number that gives no points. Taken back, the number stays to be counted on.
+    /// "Picked up": the strokes become the number that gives no points. Taken back, the strokes and putts counted
+    /// before come back (on a hole opened as picked up, the number stays to be counted on).
     private func pick(_ on: Bool) {
         pickedUp = on
-        guard on else { return }
+        guard on else {
+            if let before, before.hole == hole.number { strokes = before.strokes; putts = before.putts }
+            before = nil
+            return
+        }
+        before = (hole.number, strokes, putts)
         strokes = PickedUp.strokes(par: hole.par, received: hole.received)
         putts = Putts.fitting(putts, strokes: strokes)
     }
@@ -238,6 +247,11 @@ struct HoleScreen: View {
     @State private var writingNote = false
     @State private var placing = false
     @State private var pictured = false
+    /// When this hole came on the screen. "Next hole" stays under the finger: a double tap would save the hole that
+    /// has just appeared, at par, without a stroke played.
+    /// (Counted from the iPhone's start, not by its clock: a clock set back must never block the button.)
+    @State private var cameUp = 0.0
+    private static let settle = 0.8
 
     private var round: Round? { store.data.round(roundID) }
     /// The course as it is now: where its holes lie on the map and the notes written for them.
@@ -249,7 +263,7 @@ struct HoleScreen: View {
                 // `fills`: the hole's picture takes the room that is left above "Next hole".
                 Page(fills: true) {
                     if let problem = store.localProblem { NoticeCard(text: problem, alarm: true, id: "notice-local") }
-                    if store.needsUpdate { NoticeCard(text: "A newer version of the app saved your data. Update this \(Device.word) first: nothing can be saved here.", alarm: true) }
+                    if store.needsUpdate { NoticeCard(text: "This app needs an update. Your round is kept on this \(Device.word) and sent on after it.", id: "notice-update") }
                     let onCourse = course?.hole(hole.number)
                     HoleHeader(round: round, hole: hole, note: onCourse?.note ?? "", onNote: { writingNote = true })
                     HoleEntry(hole: hole, givesStrokes: round.givesStrokes, strokes: $strokes, putts: $putts, fairway: $fairway, pickedUp: $pickedUp)
@@ -383,6 +397,7 @@ struct HoleScreen: View {
         if let d = store.draft, d.round == roundID, d.hole == n, d.touched {
             s = StrokeCount.fitting(d.strokes); p = Putts.fitting(d.putts, strokes: s); f = d.fairway.flatMap(Fairway.init(rawValue:)); up = d.pickedUp
         }
+        if n != number { cameUp = ProcessInfo.processInfo.systemUptime }
         shown = base
         touched = Shown(strokes: s, putts: p, fairway: f, pickedUp: up) != base
         number = n; strokes = s; putts = p; fairway = f; pickedUp = up
@@ -393,10 +408,9 @@ struct HoleScreen: View {
 
     /// The card shows what is saved. So a hole whose numbers were changed here is saved before the card opens;
     /// a hole only looked at — or changed and put back, a slip of the finger — stays as it was ("not played", or
-    /// what was saved for it). When nothing can be saved (a newer version has the data; the screen says so), the
-    /// card still opens and the typed numbers stay kept on this device.
+    /// what was saved for it).
     private func openCard() {
-        if touched, !store.needsUpdate, store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway, pickedUp: pickedUp) {
+        if touched, store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway, pickedUp: pickedUp) {
             shown = Shown(strokes: strokes, putts: putts, fairway: fairway, pickedUp: pickedUp)
             touched = false
         }
@@ -412,8 +426,9 @@ struct HoleScreen: View {
     }
 
     /// Saves this hole, then shows the next one not played yet — or finishes the round after the last.
-    /// Not saved (a newer version has the data): the screen stays on this hole with its numbers.
+    /// Not saved (the round is gone): the screen stays on this hole with its numbers.
     private func next() {
+        guard ProcessInfo.processInfo.systemUptime - cameUp > HoleScreen.settle else { return }
         // A hole already saved and not changed here is not saved a second time: a new time stamp would let this
         // screen win over a correction another device made a moment ago.
         let alreadySaved = !touched && round?.hole(number)?.isPlayed == true
@@ -439,6 +454,7 @@ struct HoleEditSheet: View {
     @State private var fairway: Fairway?
     @State private var pickedUp = false
     @State private var ready = false
+    @State private var confirmClear = false
 
     var body: some View {
         NavigationStack {
@@ -447,6 +463,16 @@ struct HoleEditSheet: View {
                     Page {
                         HoleHeader(round: round, hole: hole)
                         HoleEntry(hole: hole, givesStrokes: round.givesStrokes, strokes: $strokes, putts: $putts, fairway: $fairway, pickedUp: $pickedUp)
+                        // Saved by a wrong tap: the hole can be made "not played" again.
+                        if hole.isPlayed {
+                            Button { confirmClear = true } label: { Label("Not played: take the score away", systemImage: "eraser.fill") }
+                                .buttonStyle(TintButtonStyle(colour: Theme.play, height: 40))
+                                .accessibilityIdentifier("edit-clear")
+                        }
+                    }
+                    .confirmationDialog("Take the score of hole \(number) away? It counts as not played again.", isPresented: $confirmClear, titleVisibility: .visible) {
+                        Button("Take it away", role: .destructive) { if store.clearHole(round: roundID, hole: number) { dismiss() } }
+                        Button("Cancel", role: .cancel) {}
                     }
                     .onAppear {
                         guard !ready else { return }

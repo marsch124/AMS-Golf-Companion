@@ -57,7 +57,8 @@ struct Place: Equatable {
 ///  1. a new device with nothing on it must not write an empty file over the real one (`sharedLoaded`, `holdsNothing`);
 ///  2. a file that exists but is not downloaded yet is waited for, never replaced (`.waiting`);
 ///  3. a damaged file is parked untouched and a person decides (`.damaged`, `park`);
-///  4. a file from a newer version of the app is never written by this older one (`needsUpdate`);
+///  4. a file from a newer version of the app is never written by this older one (`needsUpdate`) — a round can
+///     still be played then: it is kept on this device by itself (`waitingURL`) until the app is updated;
 ///  5. two devices writing at the same moment: iCloud's conflict copies are merged in (`conflictCopies`);
 ///  6. a change of Apple account never merges one account's data into another's iCloud (`accountMark`).
 ///
@@ -99,6 +100,13 @@ final class Store: ObservableObject {
     /// This device's own full copy, outside iCloud. Read first at every start and written at every save, so the app
     /// opens at once and works offline even when iCloud has moved the shared file off the device.
     private let localURL: URL
+    /// Rounds played here while a newer version of the app has the shared file (`needsUpdate`), kept by themselves
+    /// until the app is updated. The own copy above is not written then: it stays as this version last knew it.
+    private let waitingURL: URL
+    /// The rounds that file holds, or is to hold with the next save.
+    private var waitingRounds: Set<String> = []
+    /// Rounds changed while this device could not write at all (storage full).
+    private var notKept: Set<String> = []
     private let defaults: UserDefaults
     /// The shared folder's files. Only ever used on `io`.
     private let disk: Disk
@@ -143,6 +151,8 @@ final class Store: ObservableObject {
         try? fm.createDirectory(at: localDir, withIntermediateDirectories: true)
         let local = localDir.appendingPathComponent("golf-local.json")
         localURL = local
+        let waiting = localDir.appendingPathComponent("golf-waiting.json")
+        waitingURL = waiting
         // 1. What this device itself last knew, also everything typed while iCloud was off or out of reach.
         //    Only for the SAME Apple account: after a change of account the old copy is set aside, never merged.
         //    A small local file: read here, at once, so the first screen already shows the real days.
@@ -156,6 +166,9 @@ final class Store: ObservableObject {
             if let account, let last, account != last {
                 if fm.fileExists(atPath: local.path) {
                     try? fm.moveItem(at: local, to: localDir.appendingPathComponent("From another iCloud account " + StoreFiles.stamp() + " " + local.lastPathComponent))
+                }
+                if fm.fileExists(atPath: waiting.path) {
+                    try? fm.moveItem(at: waiting, to: localDir.appendingPathComponent("From another iCloud account " + StoreFiles.stamp() + " " + waiting.lastPathComponent))
                 }
                 changed = true
                 // Remembered until the first look has set the offline file aside too: if the app is stopped
@@ -187,6 +200,7 @@ final class Store: ObservableObject {
         ownCopyUnreadable = unreadable
         ownCopyShut = shut
         if let own { data = GolfData.merged(data, own) }
+        takeInWaitingRounds()
         // No first-start seed: a real first start is EMPTY. Only `-demo` fills the (temporary) data with the sample.
         // `-empty` shows the very first start.
         if Store.isDemo {
@@ -345,7 +359,7 @@ final class Store: ObservableObject {
             scheduleSave()
             // Cleared from iCloud's list only once they are safe in this device's own copy (a copy this version
             // cannot keep — data from a newer version, or a full disk — stays in iCloud's list).
-            if writeLocal() {
+            if !needsUpdate, writeLocal() {
                 let marks = r.conflicts.map(\.mark)
                 let disk = self.disk
                 io.async { disk.clearConflicts(marks) }
@@ -470,12 +484,12 @@ final class Store: ObservableObject {
         case .waiting: return "Waiting for iCloud: your data exists but has not been fetched to this device yet. What you change is saved here and sent on as soon as the file can be read."
         case .damaged: return "The shared file could not be read. It is kept untouched under Safety copies. What you change is saved on this device until you restore a copy."
         case .ready:
-            if needsUpdate { return "A newer version of the app saved your data. Update this device first." }
+            if needsUpdate { return "A newer version of the app saved your data. You can play: your round is kept on this \(Device.word) and sent on after you update the app. Courses and handicap can be changed after the update." }
             if !inCloud && !isTestRun { return "Saved on this device only: iCloud Drive is not on for the app." }
             if accountChanged { return "This device changed iCloud account. What it held for the previous account is set aside and was not moved over." }
             if let bringInProblem { return bringInProblem }
             if data.counts.unreadable > 0 { return "\(data.counts.unreadable) entries in the file could not be read. They stay untouched in the file and are not shown." }
-            if waitingToShare { return "Changes are waiting to be sent to iCloud." }
+            if waitingToShare { return "Saved on this \(Device.word). Your changes go to iCloud as soon as it answers." }
             return nil
         }
     }
@@ -599,15 +613,60 @@ final class Store: ObservableObject {
     /// True when this device's own copy was really written.
     @discardableResult
     private func writeLocal() -> Bool {
-        guard !isTestRun, !needsUpdate, ownCopyTakenIn(), let bytes = try? JSONEncoder.app.encode(data) else { return false }
+        guard !isTestRun else { return false }
+        if needsUpdate { return writeWaitingRounds() }
+        guard ownCopyTakenIn(), let bytes = try? JSONEncoder.app.encode(data) else { return false }
         let ok = StallWatch.shared.during("this device's own copy") {
             // Opens also while the iPhone is locked (after its first unlock), like the shared file: a tap on the
             // Lock Screen card can start the app then, and it must find its rounds. (Up to 0.2: only while unlocked.)
             (try? bytes.write(to: localURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil
         }
-        // Never silent: a hole that could not even be kept on this device is said on the screen.
+        sayLocal(ok)
+        if ok { notKept = [] }
+        // The own copy holds the rounds that had waited for an update as well now.
+        if ok, waitingTakenIn {
+            waitingTakenIn = false; waitingRounds = []
+            try? FileManager.default.removeItem(at: waitingURL)
+        }
+        return ok
+    }
+    /// Never silent: a hole that could not even be kept on this device is said on the screen.
+    private func sayLocal(_ ok: Bool) {
         let line = ok ? nil : "Could not save on this \(Device.word). Free some storage, then change something again."
         if localProblem != line { localProblem = line }
+    }
+
+    /// The file of waiting rounds is part of `data` (read at the start, or written by this run).
+    private var waitingTakenIn = false
+
+    /// Lays the rounds of that file into the data. Read at the start; read again before it is written over, should
+    /// it not have opened then.
+    @discardableResult
+    private func takeInWaitingRounds() -> Bool {
+        guard !isTestRun, !waitingTakenIn, FileManager.default.fileExists(atPath: waitingURL.path) else { return true }
+        guard let raw = try? Data(contentsOf: waitingURL) else { return false }
+        if let kept = try? JSONDecoder.app.decode(GolfData.self, from: raw) {
+            waitingRounds.formUnion(kept.rounds.map(\.id))
+            waitingTakenIn = true
+            setData(DataGuard.takingIn(waiting: kept, data))
+        } else {
+            // Never written over: set aside, and the first screen says so.
+            try? FileManager.default.moveItem(at: waitingURL, to: waitingURL.deletingLastPathComponent().appendingPathComponent("Could not be read " + StoreFiles.stamp() + " " + waitingURL.lastPathComponent))
+            ownCopyUnreadable = true
+        }
+        return true
+    }
+
+    /// A newer version has the shared file: the rounds changed here are written to their own file, at once.
+    private func writeWaitingRounds() -> Bool {
+        guard takeInWaitingRounds() else { sayLocal(false); return false }
+        // Rounds whose last save did not reach this device (storage full) are kept here now.
+        waitingRounds.formUnion(notKept)
+        guard !waitingRounds.isEmpty else { return true }
+        let ok = (try? JSONEncoder.app.encode(DataGuard.waitingRounds(data, ids: waitingRounds)))
+            .map { (try? $0.write(to: waitingURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil } ?? false
+        if ok { waitingTakenIn = true; notKept = [] }
+        sayLocal(ok)
         return ok
     }
     /// This device's own copy could not be written (storage full): said on every screen until it works again.
@@ -658,7 +717,7 @@ final class Store: ObservableObject {
     /// How many pages with Save are open over the main window: the alert shows on the one in front.
     @Published var sheetsOpen = 0
     private func refuse() {
-        notSaved = "A newer version of the app has saved your data. Update this \(Device.word) first, then do it again — nothing was changed."
+        notSaved = "A newer version of the app has saved your data. Update this \(Device.word) first, then do it again — nothing was changed. A round can be played without the update."
     }
     /// For a page with Save: true (and the alert) when nothing can be saved now, so the page stays open with
     /// what was typed instead of closing as if it had saved.
@@ -753,36 +812,58 @@ final class Store: ObservableObject {
     /// Starts a round and writes it at once. Nil when one is already in progress or the course cannot be played.
     @discardableResult
     func startRound(course: Course, tee: Tee, part: RoundPart) -> Round? {
-        guard !refusesChanges(), data.roundInProgress == nil,
-              let round = RoundMaker.start(course: course, tee: tee, part: part, handicap: handicapNow?.index) else { return nil }
+        // Never a button that does nothing: the page says why no round starts.
+        if let other = data.roundInProgress {
+            notSaved = "A round at \(other.courseName) is already being played, perhaps started on another device. Press Cancel: the first screen goes on with it."
+            return nil
+        }
+        guard let round = RoundMaker.start(course: course, tee: tee, part: part, handicap: handicapNow?.index) else {
+            notSaved = "This course cannot be played yet. \(course.missing ?? "Look at it in Courses.")"
+            return nil
+        }
         data.rounds.append(round)
+        if needsUpdate { waitingRounds.insert(round.id) }
         saveNow()
         return round
     }
 
+    /// The only way a round changes. Never refused: with a newer version's file in iCloud the round is kept on this
+    /// device by itself (`writeWaitingRounds`) — nobody stands on a course without a way to score.
     private func changeRound(_ id: String, _ change: (inout Round) -> Void) {
-        guard !needsUpdate else { refuse(); return }
         guard let i = data.rounds.firstIndex(where: { $0.id == id && !$0.isRemoved }) else { return }
         var r = data.rounds[i]
         change(&r)
         guard r != data.rounds[i] else { return }
         r.meta.modifiedAt = .stamp
         data.rounds[i] = r
+        if needsUpdate { waitingRounds.insert(id) }
         // A hole is never left waiting: this device's own copy is written before this returns.
         saveNow()
+        if localProblem != nil { notKept.insert(id) }
     }
 
     /// "Next hole": the hole is saved at once, also without internet.
-    /// False when it could not be saved (a newer version has the data): the numbers kept on this device stay.
-    @discardableResult
+    /// False when the round is not here any more: the numbers kept on this device stay.
     /// `pickedUp`: the hole was not played out — its strokes are then the number that gives no points, and no
     /// putts are kept for it.
+    @discardableResult
     func saveHole(round id: String, hole: Int, strokes: Int, putts: Int, fairway: Fairway?, pickedUp: Bool = false) -> Bool {
-        guard !refusesChanges() else { return false }
+        guard data.round(id) != nil else { return false }
         changeRound(id) { $0.save(hole: hole, strokes: strokes, putts: pickedUp ? nil : putts, fairway: fairway, pickedUp: pickedUp) }
         // The hole screen's place is kept (the card's "Go on" names it); its typed numbers are now the saved ones.
         if draft?.round == id, draft?.hole == hole, let saved = data.round(id)?.hole(hole), let s = saved.strokes {
             keepDraft(Draft(round: id, hole: hole, strokes: s, putts: saved.putts ?? putts, fairway: saved.fairway, touched: false, pickedUp: saved.pickedUp))
+        }
+        return true
+    }
+    /// Takes the score of a hole away — saved by a wrong tap: it counts as not played again, on every device.
+    @discardableResult
+    func clearHole(round id: String, hole: Int) -> Bool {
+        guard let round = data.round(id), round.hole(hole)?.isPlayed == true else { return false }
+        changeRound(id) { $0.clear(hole: hole) }
+        // The hole screen's place is kept; numbers typed for this hole go with its score.
+        if draft?.round == id, draft?.hole == hole, let r = data.round(id), let start = Store.savedOrStart(hole: hole, in: r) {
+            keepDraft(Draft(round: id, hole: hole, strokes: start.strokes, putts: start.putts, fairway: nil, touched: false))
         }
         return true
     }
@@ -829,7 +910,7 @@ final class Store: ObservableObject {
 
     @discardableResult
     func finishRound(_ id: String) -> Bool {
-        guard !refusesChanges() else { return false }
+        guard data.round(id) != nil else { return false }
         // Numbers typed for the hole in play and not saved yet are saved first — they can come from − and + on
         // the Lock Screen card while another screen was in front. Finishing never throws them away.
         if let t = typedNotSaved(in: id) {
@@ -841,7 +922,7 @@ final class Store: ObservableObject {
     }
     @discardableResult
     func setNote(round id: String, _ text: String) -> Bool {
-        guard !refusesChanges() else { return false }
+        guard data.round(id) != nil else { return false }
         changeRound(id) { $0.note = text }
         return true
     }
@@ -871,10 +952,9 @@ final class Store: ObservableObject {
     }
     @discardableResult
     func removeRound(_ id: String) -> Bool {
-        guard !refusesChanges() else { return false }
-        remove(id, in: \.rounds)
+        saveWork?.cancel()
+        changeRound(id) { $0.meta.deletedAt = .stamp }
         if draft?.round == id { clearDraft() }
-        flushSoon()
         return true
     }
 
@@ -924,8 +1004,8 @@ final class Store: ObservableObject {
     /// typed, or the course's rating and indexes filled in, while the round is being played — on this device or
     /// on another one (after every read of the shared file). A round that already has its strokes keeps them.
     private func giveStrokesToRoundInProgress() {
-        guard !needsUpdate else { return }
-        if let r = roundInProgress, canGiveStrokes(r) { giveStrokes(round: r.id) }
+        // With a newer version's file, only a round played on this device: one played elsewhere is left alone.
+        if let r = roundInProgress, !needsUpdate || waitingRounds.contains(r.id), canGiveStrokes(r) { giveStrokes(round: r.id) }
     }
     @discardableResult
     func removeHandicap(_ id: String) -> Bool {
@@ -1078,6 +1158,9 @@ final class Store: ObservableObject {
         load()
         // The iPhone is unlocked now: an own copy that could not be opened at a start in the background is taken in.
         if ownCopyShut, ownCopyTakenIn() { saveNow() }
+        let before = data
+        takeInWaitingRounds()
+        if data != before { scheduleSave() }
         LockCard.sync(self, mayStart: true)
     }
     /// The app is in the background: stop listening. (Apple: an app must not keep listening to a file while it

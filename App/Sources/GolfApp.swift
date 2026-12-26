@@ -84,7 +84,8 @@ enum Route: Hashable {
 @MainActor
 final class Nav: ObservableObject {
     @Published var path: [Route] = []
-    func open(_ r: Route) { path.append(r) }
+    /// A quick double tap opens a page once: two hole screens on top of each other would both keep "their" hole.
+    func open(_ r: Route) { if path.last != r { path.append(r) } }
     /// Replaces the page on top (the hole screen becomes "Your round" when the round is finished).
     func replaceTop(with r: Route) {
         if !path.isEmpty { path.removeLast() }
