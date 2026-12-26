@@ -22,6 +22,11 @@ enum FileState: Equatable {
 enum StoreFiles {
     static let containerID = "iCloud.com.schabbauer.AMSGolfCompanion"
     static let fileName = "golf.json"
+    /// A copy of the app built under another name (for a start check or a picture round) is a TEST COPY: it never
+    /// opens the shared iCloud folder and keeps everything in its own folder. It would save there — and a copy of
+    /// a newer build would turn the shared file into its newer format before that version is out, which shuts the
+    /// released app out on every device ("A newer version of the app saved your data").
+    static let isTestCopy = Bundle.main.bundleIdentifier != String(containerID.dropFirst("iCloud.".count))
     /// This device's own folder, outside iCloud.
     static func localRoot() -> URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("AMSGolfCompanion")
@@ -86,6 +91,9 @@ final class Store: ObservableObject {
     nonisolated static var isDemo: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
     /// Launch argument `-uiTesting`: empty data in a fresh temporary folder, never iCloud.
     nonisolated static var isUITesting: Bool { ProcessInfo.processInfo.arguments.contains("-uiTesting") }
+    /// The one store. The screens use it, and so do − and + on the Lock Screen card — a tap there can start the
+    /// app in the background, before any screen exists.
+    static let shared = Store()
 
     let isTestRun: Bool
     /// This device's own full copy, outside iCloud. Read first at every start and written at every save, so the app
@@ -140,6 +148,7 @@ final class Store: ObservableObject {
         //    A small local file: read here, at once, so the first screen already shows the real days.
         var changed = false
         var unreadable = false
+        var shut = false
         var own: GolfData?
         if !isTestRun {
             let account = Store.accountMark()
@@ -163,19 +172,33 @@ final class Store: ObservableObject {
                         try? fm.moveItem(at: local, to: localDir.appendingPathComponent("Could not be read " + StoreFiles.stamp() + " " + local.lastPathComponent))
                         unreadable = true
                     }
+                } else if fm.fileExists(atPath: local.path) {
+                    // There, but it cannot be opened now — as when iOS starts the app in the background while the
+                    // iPhone is locked (a tap on the Lock Screen card). It is NOT "no copy" — see `ownCopyShut`,
+                    // which settles it at the first save or when the app comes to the front.
+                    shut = true
                 }
             }
             if let account { d.set(account, forKey: "accountMark") }
+            if own != nil { Store.opensWhileLocked(local) }
         }
         disk = Disk(testHome: testHome, localDir: localDir, accountChanged: changed)
         accountChanged = changed
         ownCopyUnreadable = unreadable
+        ownCopyShut = shut
         if let own { data = GolfData.merged(data, own) }
         // No first-start seed: a real first start is EMPTY. Only `-demo` fills the (temporary) data with the sample.
         // `-empty` shows the very first start.
         if Store.isDemo {
             data = args.contains("-empty") ? GolfData() : GolfData.sample(now: Date(), inProgress: !args.contains("-noRound"))
             if args.contains("-noHandicap") { data.handicaps = [] }
+            // Pictures of a course whose holes are not on the map yet.
+            if args.contains("-noPlaces") {
+                for c in data.courses.indices {
+                    data.courses[c].layoutCredit = ""
+                    for h in data.courses[c].holes.indices { data.courses[c].holes[h].tee = nil; data.courses[c].holes[h].green = nil; data.courses[c].holes[h].bends = [] }
+                }
+            }
             if args.contains("-oldHandicap") { for i in data.handicaps.indices { data.handicaps[i].day = Day.adding(data.handicaps[i].day, days: -90) ?? data.handicaps[i].day } }
             if args.contains("-broughtIn") { broughtInNote = "3 courses, 7 rounds and 1 handicap value came in from your notes." }
         } else if !isTestRun {
@@ -198,6 +221,7 @@ final class Store: ObservableObject {
                 if !self.firstLookDone, !self.isTestRun { StartLog.shared.note("🚨 iCloud has not answered 3 s after the start.", notable: true) }
             }
         }
+        LockCard.watch(self)
     }
 
     private static let accountChangeOpen = "accountChangeOpen"
@@ -205,7 +229,7 @@ final class Store: ObservableObject {
     /// A short mark of the Apple account iCloud is signed in to (nil when signed out or iCloud Drive is off).
     /// (Apple: this token is safe to ask for on the screen's thread; it answers at once.)
     private static func accountMark() -> String? {
-        guard let token = FileManager.default.ubiquityIdentityToken,
+        guard !StoreFiles.isTestCopy, let token = FileManager.default.ubiquityIdentityToken,
               let bytes = try? NSKeyedArchiver.archivedData(withRootObject: token, requiringSecureCoding: false) else { return nil }
         return String(StoreFiles.sha256(bytes).prefix(16))
     }
@@ -253,7 +277,16 @@ final class Store: ObservableObject {
     private func apply(_ r: Disk.Look) {
         if place != r.place { place = r.place }
         // A file written while iCloud was off (first look only): merged like any other copy of this device.
-        if let offline = r.offline { setData(GolfData.merged(data, offline)) }
+        if let offline = r.offline {
+            let before = data
+            setData(GolfData.merged(data, offline))
+            // Read at a later look (it could not be opened at the first one): the shared file gets it now, not at
+            // the next change. (At the first look the save below does it.)
+            if sharedLoaded, data != before { scheduleSave() }
+        }
+        // Said afresh at every look, never kept: a first list of iCloud's folder can be empty before the folder
+        // has come, and the shared file can turn up a look later.
+        listedNoSharedFile = false
         switch r.found {
         case .read(let shared):
             sharedFileRead = true
@@ -273,6 +306,9 @@ final class Store: ObservableObject {
         case .unreadable:
             if !sharedLoaded { setState(.waiting) }
         case .absent:
+            // iCloud has listed its folder and no shared file is there: nothing is on its way that hole places
+            // from a "Bring in" file would have to wait for (a first-ever start of the app).
+            listedNoSharedFile = r.listKnown
             if sharedLoaded { break }
             if !r.place.inCloud || isTestRun {
                 sharedLoaded = true; setState(.ready)
@@ -352,16 +388,30 @@ final class Store: ObservableObject {
         switch found {
         case .read(let outcome):
             guard !needsUpdate else { return }
-            let merged = GolfData.merged(data, outcome.data)
+            // Hole places are laid onto the courses that are HERE: not before the shared file has been read —
+            // else a new or slow device finds no course for them (and uses the file up), or lays them onto an
+            // older copy of a course and that wins over a newer change still on its way. The file waits.
+            guard outcome.layouts.isEmpty || hasReadSharedFile else { return }
+            // Courses, rounds and handicap values first; then the places of tee and green are laid onto the
+            // courses that are there now.
+            let placed = BringIn.place(outcome.layouts, in: GolfData.merged(data, outcome.data))
+            let merged = placed.data
             let changed = merged != data
             if changed { data = merged }
             // Safe on this device first; the shared file follows like any other change.
             guard writeLocal() || isTestRun else { return }
-            if changed {
-                broughtInNote = outcome.line
-                defaults.set(outcome.line, forKey: Store.broughtInKey)
-                scheduleSave()
+            // What the file brought: its records, its places, and places that fit no course here (said even when
+            // nothing changed, so a file that did nothing is not silent).
+            var parts = [outcome.hasRecords || outcome.layouts.isEmpty ? outcome.line : nil, placed.line].compactMap { $0 }
+            if !(outcome.hasRecords || outcome.layouts.isEmpty), !outcome.skipped.isEmpty {
+                parts.append("\(outcome.skipped.count) \(outcome.skipped.count == 1 ? "entry" : "entries") could not be read.")
             }
+            let line = parts.joined(separator: " ")
+            if changed || placed.leftOut || !outcome.skipped.isEmpty {
+                broughtInNote = line
+                defaults.set(line, forKey: Store.broughtInKey)
+            }
+            if changed { scheduleSave() }
             if bringInProblem != nil { bringInProblem = nil }
             let disk = self.disk
             io.async { disk.bringInDone() }
@@ -549,9 +599,11 @@ final class Store: ObservableObject {
     /// True when this device's own copy was really written.
     @discardableResult
     private func writeLocal() -> Bool {
-        guard !isTestRun, !needsUpdate, let bytes = try? JSONEncoder.app.encode(data) else { return false }
+        guard !isTestRun, !needsUpdate, ownCopyTakenIn(), let bytes = try? JSONEncoder.app.encode(data) else { return false }
         let ok = StallWatch.shared.during("this device's own copy") {
-            (try? bytes.write(to: localURL, options: [.atomic, .completeFileProtectionUnlessOpen])) != nil
+            // Opens also while the iPhone is locked (after its first unlock), like the shared file: a tap on the
+            // Lock Screen card can start the app then, and it must find its rounds. (Up to 0.2: only while unlocked.)
+            (try? bytes.write(to: localURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil
         }
         // Never silent: a hole that could not even be kept on this device is said on the screen.
         let line = ok ? nil : "Could not save on this \(Device.word). Free some storage, then change something again."
@@ -560,6 +612,46 @@ final class Store: ObservableObject {
     }
     /// This device's own copy could not be written (storage full): said on every screen until it works again.
     @Published private(set) var localProblem: String?
+
+    /// Since 0.3 the app can be started in the background while the iPhone is locked — by a tap on − or + on the
+    /// Lock Screen card. A file that opens only while unlocked (as 0.2 wrote this device's own copy) cannot be read
+    /// then. True: the own copy is there but could not be opened at this start. That is NOT "no copy": nothing is
+    /// written over it (`writeLocal`) and the Lock Screen card is left alone, until it could be read and taken in.
+    private(set) var ownCopyShut = false
+
+    /// Takes this device's own copy in as soon as it opens (the iPhone was unlocked), like any other copy of this
+    /// device. False while it is still shut.
+    private func ownCopyTakenIn() -> Bool {
+        guard ownCopyShut else { return true }
+        guard let raw = try? Data(contentsOf: localURL) else {
+            // Not on the screen: the iPhone may still be locked — wait.
+            guard Device.inFront else { return false }
+            // In front, so unlocked, and still not to be read: as at any start before 0.3, it counts as no copy.
+            ownCopyShut = false
+            return true
+        }
+        ownCopyShut = false
+        if let own = try? JSONDecoder.app.decode(GolfData.self, from: raw) {
+            let merged = GolfData.merged(data, own)
+            // What only this copy held (holes played without internet) goes on to the shared file.
+            if merged != data { data = merged; scheduleSave() }
+            Store.opensWhileLocked(localURL)
+        } else if !raw.isEmpty {
+            // Never written over: set aside, and the first screen says so (as at a start).
+            try? FileManager.default.moveItem(at: localURL, to: localURL.deletingLastPathComponent().appendingPathComponent("Could not be read " + StoreFiles.stamp() + " " + localURL.lastPathComponent))
+            objectWillChange.send()
+            ownCopyUnreadable = true
+        }
+        return true
+    }
+
+    /// A copy written by 0.2 opens only while the iPhone is unlocked. From its first start 0.3 lets it open while
+    /// locked too (after the first unlock) — the same as the shared file. (A Mac has no such lock.)
+    private static func opensWhileLocked(_ url: URL) {
+        #if os(iOS)
+        try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: url.path)
+        #endif
+    }
     /// Said once, as an alert, when a change could not be kept because a newer version of the app has saved the
     /// data: a form must never close as if it had saved.
     @Published var notSaved: String?
@@ -683,18 +775,64 @@ final class Store: ObservableObject {
     /// "Next hole": the hole is saved at once, also without internet.
     /// False when it could not be saved (a newer version has the data): the numbers kept on this device stay.
     @discardableResult
-    func saveHole(round id: String, hole: Int, strokes: Int, putts: Int, fairway: Fairway?) -> Bool {
+    /// `pickedUp`: the hole was not played out — its strokes are then the number that gives no points, and no
+    /// putts are kept for it.
+    func saveHole(round id: String, hole: Int, strokes: Int, putts: Int, fairway: Fairway?, pickedUp: Bool = false) -> Bool {
         guard !refusesChanges() else { return false }
-        changeRound(id) { $0.save(hole: hole, strokes: strokes, putts: putts, fairway: fairway) }
+        changeRound(id) { $0.save(hole: hole, strokes: strokes, putts: pickedUp ? nil : putts, fairway: fairway, pickedUp: pickedUp) }
         // The hole screen's place is kept (the card's "Go on" names it); its typed numbers are now the saved ones.
         if draft?.round == id, draft?.hole == hole, let saved = data.round(id)?.hole(hole), let s = saved.strokes {
-            keepDraft(Draft(round: id, hole: hole, strokes: s, putts: saved.putts ?? putts, fairway: saved.fairway, touched: false))
+            keepDraft(Draft(round: id, hole: hole, strokes: s, putts: saved.putts ?? putts, fairway: saved.fairway, touched: false, pickedUp: saved.pickedUp))
         }
         return true
     }
+    /// The player's own note for one hole of a course ("aim left of the bunker"), shown every time it is played.
+    @discardableResult
+    func setHoleNote(course id: String, hole number: Int, _ text: String) -> Bool {
+        guard !refusesChanges(), var course = data.course(id), let i = course.holes.firstIndex(where: { $0.number == number }) else { return false }
+        let note = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard course.holes[i].note != note else { return true }
+        course.holes[i].note = note
+        save(course, in: \.courses); flushSoon()
+        return true
+    }
+    /// Where the holes of a course lie on the map, as set on "Place the holes". Only the places change: anything
+    /// else changed meanwhile (on another device) stays.
+    @discardableResult
+    func savePlaces(course id: String, _ holes: [Hole]) -> Bool {
+        guard !refusesChanges(), var course = data.course(id) else { return false }
+        var changed = false
+        for h in holes {
+            guard let i = course.holes.firstIndex(where: { $0.number == h.number }) else { continue }
+            if course.holes[i].tee != h.tee || course.holes[i].green != h.green || course.holes[i].bends != h.bends {
+                course.holes[i].tee = h.tee; course.holes[i].green = h.green; course.holes[i].bends = h.bends
+                changed = true
+            }
+        }
+        guard changed else { return true }
+        // Once no place is left, nobody is owed a credit for them.
+        if course.holesPlaced == 0 { course.layoutCredit = "" }
+        save(course, in: \.courses); flushSoon()
+        return true
+    }
+    /// Numbers typed for the hole in play of this round that are not saved yet: "Finish the round now" saves them
+    /// first, and its question says so. nil when there are none — also when they equal what is saved for the hole
+    /// (those are not saved a second time: a new time stamp could win over another device).
+    func typedNotSaved(in id: String) -> (hole: Int, strokes: Int, putts: Int, fairway: Fairway?, pickedUp: Bool, played: Bool)? {
+        guard let d = draft, d.round == id, d.touched, let round = data.round(id), round.inProgress, let h = round.hole(d.hole) else { return nil }
+        let s = StrokeCount.fitting(d.strokes), p = Putts.fitting(d.putts, strokes: s)
+        let same = h.strokes == s && h.pickedUp == d.pickedUp && h.fairway == d.fairway && (d.pickedUp || h.putts == p)
+        return same ? nil : (d.hole, s, p, d.fairway.flatMap(Fairway.init(rawValue:)), d.pickedUp, h.strokes != nil)
+    }
+
     @discardableResult
     func finishRound(_ id: String) -> Bool {
         guard !refusesChanges() else { return false }
+        // Numbers typed for the hole in play and not saved yet are saved first — they can come from − and + on
+        // the Lock Screen card while another screen was in front. Finishing never throws them away.
+        if let t = typedNotSaved(in: id) {
+            _ = saveHole(round: id, hole: t.hole, strokes: t.strokes, putts: t.putts, fairway: t.fairway, pickedUp: t.pickedUp)
+        }
         changeRound(id) { $0.finish() }
         if draft?.round == id { clearDraft() }
         return true
@@ -741,6 +879,17 @@ final class Store: ObservableObject {
     @discardableResult
     func saveCourse(_ course: Course) -> Bool {
         guard !refusesChanges() else { return false }
+        var course = course
+        // The editor shows neither where the holes lie on the map nor the notes for them. They are taken from the
+        // course as it is NOW: placed or written elsewhere (another device, a "Bring in" file) while the page was open.
+        if let now = data.course(course.id) {
+            course.layoutCredit = now.layoutCredit
+            for i in course.holes.indices {
+                guard let h = now.hole(course.holes[i].number) else { continue }
+                course.holes[i].tee = h.tee; course.holes[i].green = h.green; course.holes[i].bends = h.bends; course.holes[i].note = h.note
+            }
+            if course.holesPlaced == 0 { course.layoutCredit = "" }
+        }
         save(course, in: \.courses); flushSoon(); giveStrokesToRoundInProgress()
         return true
     }
@@ -793,8 +942,11 @@ final class Store: ObservableObject {
     /// keeps the place (which hole the screen is on) — what is saved for that hole is what counts.
     struct Draft: Codable, Equatable {
         var round: String; var hole: Int; var strokes: Int; var putts: Int; var fairway: String?; var touched: Bool
-        init(round: String, hole: Int, strokes: Int, putts: Int, fairway: String?, touched: Bool) {
+        /// "Picked up" is chosen on the hole screen (since 0.3).
+        var pickedUp: Bool
+        init(round: String, hole: Int, strokes: Int, putts: Int, fairway: String?, touched: Bool, pickedUp: Bool = false) {
             self.round = round; self.hole = hole; self.strokes = strokes; self.putts = putts; self.fairway = fairway; self.touched = touched
+            self.pickedUp = pickedUp
         }
         /// One kept without `touched` (an earlier build) held numbers typed by hand.
         init(from decoder: Decoder) throws {
@@ -803,6 +955,7 @@ final class Store: ObservableObject {
             strokes = try c.decode(Int.self, forKey: .strokes); putts = try c.decode(Int.self, forKey: .putts)
             fairway = try c.decodeIfPresent(String.self, forKey: .fairway)
             touched = try c.decodeIfPresent(Bool.self, forKey: .touched) ?? true
+            pickedUp = try c.decodeIfPresent(Bool.self, forKey: .pickedUp) ?? false
         }
     }
     private static let draftKey = "holeDraft"
@@ -811,11 +964,91 @@ final class Store: ObservableObject {
         guard d != draft else { return }
         draft = d
         defaults.set(try? JSONEncoder().encode(d), forKey: Store.draftKey)
+        LockCard.sync(self)
     }
     func clearDraft() {
         guard draft != nil else { return }
         draft = nil
         defaults.removeObject(forKey: Store.draftKey)
+        LockCard.sync(self)
+    }
+
+    // MARK: The Lock Screen card (iPhone and iPad; what it shows is decided in LockCard.swift)
+
+    /// Goes up when the numbers kept for the hole in play were changed outside the hole screen (− and + on the
+    /// Lock Screen card): the hole screen then shows what is kept.
+    @Published private(set) var outsideChange = 0
+    private static let lockCardOffKey = "lockCardOff"
+    /// The switch in Settings, kept on this device: on until it is switched off. Off ends the card at once.
+    var lockCardOn: Bool {
+        get { !defaults.bool(forKey: Store.lockCardOffKey) }
+        set {
+            guard newValue != lockCardOn else { return }
+            objectWillChange.send()
+            defaults.set(!newValue, forKey: Store.lockCardOffKey)
+            LockCard.sync(self)
+        }
+    }
+    private var lastLookFromCard = Date.distantPast
+    private var backgroundStartNoted = false
+
+    /// The numbers in play for the hole kept on this device — ONE rule for the hole screen, the Lock Screen card
+    /// and its − and +: typed by hand and not saved yet, those; else what is saved for the hole (another device
+    /// may have saved it since), else the hole's starting numbers. nil when the round has no such hole.
+    static func inPlay(_ d: Draft, in round: Round) -> (strokes: Int, putts: Int, pickedUp: Bool)? {
+        guard let base = savedOrStart(hole: d.hole, in: round) else { return nil }
+        if d.touched {
+            let s = StrokeCount.fitting(d.strokes)
+            return (s, Putts.fitting(d.putts, strokes: s), d.pickedUp)
+        }
+        return (base.strokes, base.putts, base.pickedUp)
+    }
+    /// What is saved for a hole, or — not played yet — its starting numbers (par, two putts, no fairway).
+    static func savedOrStart(hole: Int, in round: Round) -> (strokes: Int, putts: Int, fairway: String?, pickedUp: Bool)? {
+        guard let h = round.hole(hole) else { return nil }
+        if let saved = h.strokes { return (saved, h.putts ?? Putts.fitting(Putts.start, strokes: saved), h.knownFairway?.rawValue, h.pickedUp) }
+        let start = StrokeCount.fitting(h.par)
+        return (start, Putts.fitting(Putts.start, strokes: start), nil, false)
+    }
+
+    /// − or + on the Lock Screen card (`by` is −1 or +1). iOS runs this inside the app, and starts the app in the
+    /// background for it when it is not running.
+    /// 🚨 The tap itself changes only the numbers kept on this device for the hole in play — exactly what − and +
+    /// on the hole screen do. It never saves a hole and never finishes a round: the hole is saved by "Next hole"
+    /// in the app, as always. (When iOS started the app for the tap, the app also looks at the shared file, as at
+    /// every start — that look follows the usual rules of merging and saving.)
+    func stepOnLockCard(_ by: Int) async {
+        if !ownCopyShut, let d = draft, let round = data.round(d.round), let play = Store.inPlay(d, in: round),
+           let base = Store.savedOrStart(hole: d.hole, in: round),
+           let face = LockCardFace(round: round, hole: d.hole, strokes: play.strokes, pickedUp: play.pickedUp),
+           let new = LockCardFace.stepped(strokes: face.strokes, putts: play.putts, by: by) {
+            // A hole that had been picked up is played on. "Typed and not saved yet" (`touched`) is, as on the hole
+            // screen, what differs from what is saved for the hole or from its starting numbers: plus and then
+            // minus leaves nothing typed.
+            let fairway = d.touched ? d.fairway : base.fairway
+            let typed = new.strokes != base.strokes || new.putts != base.putts || fairway != base.fairway || base.pickedUp
+            keepDraft(Draft(round: d.round, hole: d.hole, strokes: new.strokes, putts: new.putts, fairway: fairway, touched: typed, pickedUp: false))
+            outsideChange += 1
+        } else {
+            // No hole is in play any more (the round was finished or removed): the card goes.
+            LockCard.sync(self)
+        }
+        if Device.inBackground {
+            // iOS started the app for this tap and no screen was ever shown: the start log must not read this
+            // start as one that hung.
+            if !screenShown, !backgroundStartNoted { backgroundStartNoted = true; StartLog.shared.startedInBackground() }
+            // Nothing listens to the shared file while the app is not in front (a start begins listening; in
+            // the background no screen is there to stop it).
+            wentToBack()
+            // The moment to learn that the round was finished on another device — then the card goes. At most
+            // one look every 20 seconds, and iOS is asked for the moment the look needs.
+            if loading || Date().timeIntervalSince(lastLookFromCard) > 20 {
+                lastLookFromCard = Date()
+                let hold = BackgroundHold("Lock Screen card")
+                if loading { afterLook.append { hold.end() } } else { load { hold.end() } }
+            }
+        }
+        await LockCard.settled()
     }
 
     /// The app leaves the screen: write now instead of in 0.4 s (it may be stopped before then) — only when
@@ -840,6 +1073,9 @@ final class Store: ObservableObject {
         let disk = self.disk
         io.async { disk.listen(true) }
         load()
+        // The iPhone is unlocked now: an own copy that could not be opened at a start in the background is taken in.
+        if ownCopyShut, ownCopyTakenIn() { saveNow() }
+        LockCard.sync(self, mayStart: true)
     }
     /// The app is in the background: stop listening. (Apple: an app must not keep listening to a file while it
     /// is not running — iCloud would wait for its answer.) What was to be written is written first.
@@ -850,9 +1086,11 @@ final class Store: ObservableObject {
     }
 
     /// This device has read the real shared file (not only started empty while iCloud was still quiet).
-    var hasReadSharedFile: Bool { sharedFileRead || (sharedLoaded && (!inCloud || isTestRun)) }
+    var hasReadSharedFile: Bool { sharedFileRead || listedNoSharedFile || (sharedLoaded && (!inCloud || isTestRun)) }
     /// The shared iCloud file was really read at least once (not only "went on without it").
     private var sharedFileRead = false
+    /// At the look just taken in, iCloud had listed its folder and no shared file was in it.
+    private var listedNoSharedFile = false
 }
 
 /// Asks iOS for a moment more when the app leaves the screen while a save is on its way. (A Mac needs none.)
@@ -888,6 +1126,25 @@ enum Device {
         return UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
         #else
         return "Mac"
+        #endif
+    }
+    /// True while the app is on the screen and in use — an iPhone is unlocked then. (A Mac: always.)
+    /// 🚨 Not to be asked "is this a start in the background?" at the start itself: iOS answers "not in front"
+    /// during every start, also an ordinary one.
+    @MainActor static var inFront: Bool {
+        #if os(iOS)
+        return UIApplication.shared.applicationState == .active
+        #else
+        return true
+        #endif
+    }
+    /// True when the app runs without being on the screen — as when iOS runs it for a tap on the Lock Screen
+    /// card. Only to be trusted once the start is over. (Never on a Mac.)
+    @MainActor static var inBackground: Bool {
+        #if os(iOS)
+        return UIApplication.shared.applicationState == .background
+        #else
+        return false
         #endif
     }
     /// For the start log: the kind of device and four letters that tell two of the same kind apart. Nothing personal.
@@ -957,6 +1214,8 @@ final class Disk: @unchecked Sendable {
     private var place: Place?
     private var watcher: FileWatcher?
     private var firstLook = true
+    /// A file written while iCloud was off is there but could not be opened yet.
+    private var offlineUnread = false
     private var lastFetchAsk = Date.distantPast
     private var lastConflictFetch = Date.distantPast
     private var times: [(String, TimeInterval)] = []
@@ -972,7 +1231,7 @@ final class Disk: @unchecked Sendable {
         let t = Date()
         let home: URL
         if let testHome { home = testHome }
-        else if let cloud = fm.url(forUbiquityContainerIdentifier: StoreFiles.containerID) { home = cloud.appendingPathComponent("Documents") }
+        else if !StoreFiles.isTestCopy, let cloud = fm.url(forUbiquityContainerIdentifier: StoreFiles.containerID) { home = cloud.appendingPathComponent("Documents") }
         else { home = localDir }
         let p = Place(home: home)
         for dir in [p.home, p.copiesURL] { try? fm.createDirectory(at: dir, withIntermediateDirectories: true) }
@@ -1000,6 +1259,7 @@ final class Disk: @unchecked Sendable {
         var offline: GolfData?
         if firstLook {
             firstLook = false
+            offlineUnread = false
             // A file written while iCloud was off sits next to this device's own copy. In iCloud now: merge it in
             // (same account) or set it aside (another account). Not in iCloud: it IS the shared file, read below.
             let off = localDir.appendingPathComponent(StoreFiles.fileName)
@@ -1008,15 +1268,23 @@ final class Disk: @unchecked Sendable {
                     try? fm.moveItem(at: off, to: localDir.appendingPathComponent("From another iCloud account " + StoreFiles.stamp() + " " + off.lastPathComponent))
                 } else if let raw = try? Data(contentsOf: off) {
                     offline = try? JSONDecoder.app.decode(GolfData.self, from: raw)
+                } else {
+                    // There, but it cannot be opened now (the iPhone is locked): tried again at the next look,
+                    // and not set aside before it was read.
+                    firstLook = true
+                    offlineUnread = true
                 }
             }
         }
         let t = Date()
+        // Asked BEFORE the file is looked for: a list that finishes in between must not read as "listed, and no
+        // file" while the file is in iCloud.
+        let listKnown = watcher?.cloudListIsKnown == true
         let found = readShared(p)
         times.append(("reading the file", Date().timeIntervalSince(t)))
         let conflicts = conflictCopies(p)
         let look = Look(place: p, found: found, offline: offline, conflicts: conflicts, copies: Copies.list(p.copiesURL),
-                        cloudState: cloudState(p), listKnown: watcher?.cloudListIsKnown == true, times: times, bringIn: readBringIn(p))
+                        cloudState: cloudState(p), listKnown: listKnown, times: times, bringIn: readBringIn(p))
         times = []
         return look
     }
@@ -1251,7 +1519,7 @@ final class Disk: @unchecked Sendable {
     /// A file written while iCloud was off has now been merged into the shared file: it is kept as a named copy.
     private func setAsideOfflineFile(_ p: Place) {
         let offline = localDir.appendingPathComponent(StoreFiles.fileName)
-        guard testHome == nil, offline.standardizedFileURL.path != p.dataURL.standardizedFileURL.path, FileManager.default.fileExists(atPath: offline.path) else { return }
+        guard testHome == nil, !offlineUnread, offline.standardizedFileURL.path != p.dataURL.standardizedFileURL.path, FileManager.default.fileExists(atPath: offline.path) else { return }
         try? FileManager.default.moveItem(at: offline, to: p.copiesURL.appendingPathComponent("Saved without iCloud " + StoreFiles.stamp() + ".json"))
     }
 

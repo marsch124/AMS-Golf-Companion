@@ -1,23 +1,43 @@
 import SwiftUI
 import GolfCore
 
-/// Rules help (brown): the situations in one list — a tap opens one. Nothing is typed or saved here, so the page
-/// is safe to open in the middle of a hole: the hole screen keeps its numbers.
+/// Rules help (brown): the situations in one list — a tap opens one; the search field filters it. Nothing is saved
+/// here, so the page is safe to open in the middle of a hole: the hole screen keeps its numbers.
 /// The words are in GolfCore's `RulesHelp`; they are our own, the official rules are only linked.
 struct RulesHelpScreen: View {
     @EnvironmentObject private var nav: Nav
+    @State private var typed = ""
+
+    /// On the iPhone and iPad the field stays in sight under the title; the Mac puts it in the toolbar.
+    private var searchPlace: SearchFieldPlacement {
+        #if os(iOS)
+        .navigationBarDrawer(displayMode: .always)
+        #else
+        .automatic
+        #endif
+    }
 
     var body: some View {
+        let found = RulesHelp.search(typed)
         Page {
             Text(RulesHelp.intro)
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
                 .accessibilityIdentifier("rules-intro")
-            ForEach(RulesHelp.situations) { s in
+            if found.isEmpty {
+                Card {
+                    Text("Nothing found for “\(typed.trimmingCharacters(in: .whitespacesAndNewlines))”.")
+                        .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("rules-none")
+                }
+            }
+            ForEach(found) { s in
                 NavRow(symbol: s.symbol, colour: Theme.rules, title: s.title, sub: s.cost, id: "rules-row-\(s.id)") { nav.open(.rule(s.id)) }
             }
             OfficialLink(title: "The official Rules of Golf", address: RulesHelp.official, id: "rules-official")
             SmallPrint()
         }
+        .searchable(text: $typed, placement: searchPlace, prompt: "Search the situations")
+        .autocorrectionDisabled()
         .navigationTitle("Rules help")
         .inlineTitle()
         .screenID("rules-screen")

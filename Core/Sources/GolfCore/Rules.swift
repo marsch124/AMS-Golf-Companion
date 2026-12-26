@@ -101,6 +101,12 @@ public enum Verdict {
     }
 }
 
+public enum PickedUp {
+    /// The strokes written down for a hole that was not played out: the number that gives no points —
+    /// par + 2 + the strokes received (the handicap rules call it a net double bogey).
+    public static func strokes(par: Int, received: Int) -> Int { StrokeCount.fitting(par + 2 + received) }
+}
+
 public enum Putts {
     /// What the putts counter starts at on a new hole.
     public static let start = 2
@@ -196,10 +202,12 @@ public enum RoundMaker {
 public extension Round {
     /// "Next hole" saves the hole: the strokes, putts and fairway of one hole, stamped now.
     /// The fairway is dropped on a par 3, and the putts are fitted to the strokes.
-    mutating func save(hole number: Int, strokes: Int, putts: Int?, fairway: Fairway?, now: Date = .stamp) {
+    /// `pickedUp`: the hole was not played out; its strokes are then always the number that gives no points.
+    mutating func save(hole number: Int, strokes: Int, putts: Int?, fairway: Fairway?, pickedUp: Bool = false, now: Date = .stamp) {
         guard let i = holes.firstIndex(where: { $0.number == number }) else { return }
-        let s = StrokeCount.fitting(strokes)
+        let s = pickedUp ? PickedUp.strokes(par: holes[i].par, received: holes[i].received) : StrokeCount.fitting(strokes)
         holes[i].strokes = s
+        holes[i].pickedUp = pickedUp
         holes[i].putts = putts.map { Putts.fitting($0, strokes: s) }
         holes[i].fairway = Fairway.applies(par: holes[i].par) ? fairway?.rawValue : nil
         holes[i].at = now
@@ -208,7 +216,7 @@ public extension Round {
     /// Takes a hole's score away again (it counts as not played).
     mutating func clear(hole number: Int, now: Date = .stamp) {
         guard let i = holes.firstIndex(where: { $0.number == number }) else { return }
-        holes[i].strokes = nil; holes[i].putts = nil; holes[i].fairway = nil; holes[i].at = now
+        holes[i].strokes = nil; holes[i].putts = nil; holes[i].fairway = nil; holes[i].pickedUp = false; holes[i].at = now
         meta.touch(now)
     }
     mutating func finish(now: Date = .stamp) {
@@ -225,7 +233,16 @@ public extension Round {
         guard card.count == holes.count else { return }
         for i in holes.indices { holes[i].received = card[i].received }
         handicapIndex = handicap; playingHandicap = strokes; noStrokes = why?.rawValue ?? ""
+        settlePickedUp()
         meta.touch(now)
+    }
+    /// A hole that was picked up counts par + 2 + the strokes received on it — also when the round's strokes were
+    /// given after it (a handicap or a rating typed later), or when one device picked up and another gave the
+    /// strokes. So a picked-up hole never earns a point.
+    mutating func settlePickedUp() {
+        for i in holes.indices where holes[i].pickedUp && holes[i].strokes != nil {
+            holes[i].strokes = PickedUp.strokes(par: holes[i].par, received: holes[i].received)
+        }
     }
     /// "After 4 holes: 19 strokes · 8 points" — the running line; nil before the first hole.
     var runningLine: String? {

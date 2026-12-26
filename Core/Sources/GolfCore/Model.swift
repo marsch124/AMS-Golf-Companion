@@ -46,6 +46,15 @@ public enum Fairway: String, CaseIterable, Identifiable, Sendable {
     public static func applies(par: Int) -> Bool { par >= 4 }
 }
 
+/// A place on the map: the middle of a tee or of a green, or a point where the way to the green turns.
+public struct Spot: Codable, Equatable, Sendable {
+    public var lat: Double
+    public var lon: Double
+    public init(lat: Double, lon: Double) { self.lat = lat; self.lon = lon }
+    /// A place on Earth (and not the "nothing typed" point 0, 0).
+    public var isValid: Bool { (-90...90).contains(lat) && (-180...180).contains(lon) && !(lat == 0 && lon == 0) }
+}
+
 /// One tee of a course ("Yellow"), with what the club's slope table says for men.
 public struct Tee: Codable, Equatable, Identifiable, Sendable {
     /// On a 9-hole course: is this the rating of the nine itself (near its par), not of two rounds (near twice
@@ -95,15 +104,33 @@ public struct Hole: Codable, Equatable, Identifiable, Sendable {
     public var index: Int
     /// Length in metres from each tee, by the tee's id.
     public var lengths: [String: Int]
+    /// Where the hole lies on the map (since 0.3): the middle of the tee, the middle of the green, and the points
+    /// where the way to the green turns (a dogleg), in playing order. nil / empty = not placed yet.
+    public var tee: Spot?
+    public var green: Spot?
+    public var bends: [Spot]
+    /// The player's own note for this hole ("aim left of the bunker"), shown every time it is played (since 0.3).
+    public var note: String
     public var id: Int { number }
-    public init(number: Int, par: Int = 0, index: Int = 0, lengths: [String: Int] = [:]) {
+    public init(number: Int, par: Int = 0, index: Int = 0, lengths: [String: Int] = [:], tee: Spot? = nil, green: Spot? = nil, bends: [Spot] = [], note: String = "") {
         self.number = number; self.par = par; self.index = index; self.lengths = lengths
+        self.tee = tee; self.green = green; self.bends = bends; self.note = note
     }
-    enum CodingKeys: String, CodingKey { case number, par, index, lengths }
+    enum CodingKeys: String, CodingKey { case number, par, index, lengths, tee, green, bends, note }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         number = try c.decode(Int.self, forKey: .number)
         par = try c.get(.par, 0); index = try c.get(.index, 0); lengths = try c.get(.lengths, [:])
+        tee = try c.opt(.tee); green = try c.opt(.green); bends = try c.get(.bends, []); note = try c.get(.note, "")
+    }
+    /// A file stays small: a hole without a place or a note is written as before 0.3.
+    public func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(number, forKey: .number); try c.encode(par, forKey: .par); try c.encode(index, forKey: .index)
+        try c.encode(lengths, forKey: .lengths)
+        try c.encodeIfPresent(tee, forKey: .tee); try c.encodeIfPresent(green, forKey: .green)
+        if !bends.isEmpty { try c.encode(bends, forKey: .bends) }
+        if !note.isEmpty { try c.encode(note, forKey: .note) }
     }
 }
 
@@ -118,11 +145,15 @@ public struct Course: Record, Sendable {
     public var holeCount: Int
     public var tees: [Tee]
     public var holes: [Hole]
+    /// Who the places of tee and green came from when they were not set by hand ("OpenStreetMap contributors");
+    /// empty = set by hand. Shown under the hole's picture (since 0.3).
+    public var layoutCredit: String
 
-    public init(id: String = newID("course"), name: String = "", place: String = "", holeCount: Int = 18, tees: [Tee] = [], holes: [Hole] = [], now: Date = .stamp) {
+    public init(id: String = newID("course"), name: String = "", place: String = "", holeCount: Int = 18, tees: [Tee] = [], holes: [Hole] = [], layoutCredit: String = "", now: Date = .stamp) {
         self.id = id; meta = Meta(now: now); self.name = name; self.place = place; self.holeCount = holeCount; self.tees = tees; self.holes = holes
+        self.layoutCredit = layoutCredit
     }
-    enum CodingKeys: String, CodingKey { case id, meta, name, place, holeCount, tees, holes }
+    enum CodingKeys: String, CodingKey { case id, meta, name, place, holeCount, tees, holes, layoutCredit }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -130,6 +161,7 @@ public struct Course: Record, Sendable {
         name = try c.get(.name, ""); place = try c.get(.place, "")
         holeCount = try c.get(.holeCount, 18)
         tees = try c.get(.tees, []); holes = try c.get(.holes, [])
+        layoutCredit = try c.get(.layoutCredit, "")
     }
 
     public var sortedHoles: [Hole] { holes.sorted { $0.number < $1.number } }
@@ -182,20 +214,33 @@ public struct RoundHole: Codable, Equatable, Identifiable, Sendable {
     public var putts: Int?
     /// A `Fairway` raw value; nil = not marked.
     public var fairway: String?
+    /// The ball was picked up: the hole was not played out. Its strokes are then the number that gives no points
+    /// (par + 2 + the strokes received) — what the handicap rules count for a hole not finished (since 0.3).
+    public var pickedUp: Bool
     /// When this hole was last saved. Two devices' versions of one round keep the newest save of each hole.
     public var at: Date?
     public var id: Int { number }
 
-    public init(number: Int, par: Int, index: Int = 0, metres: Int? = nil, received: Int = 0, strokes: Int? = nil, putts: Int? = nil, fairway: String? = nil, at: Date? = nil) {
+    public init(number: Int, par: Int, index: Int = 0, metres: Int? = nil, received: Int = 0, strokes: Int? = nil, putts: Int? = nil, fairway: String? = nil, pickedUp: Bool = false, at: Date? = nil) {
         self.number = number; self.par = par; self.index = index; self.metres = metres; self.received = received
-        self.strokes = strokes; self.putts = putts; self.fairway = fairway; self.at = at
+        self.strokes = strokes; self.putts = putts; self.fairway = fairway; self.pickedUp = pickedUp; self.at = at
     }
-    enum CodingKeys: String, CodingKey { case number, par, index, metres, received, strokes, putts, fairway, at }
+    enum CodingKeys: String, CodingKey { case number, par, index, metres, received, strokes, putts, fairway, pickedUp, at }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         number = try c.decode(Int.self, forKey: .number)
         par = try c.get(.par, 0); index = try c.get(.index, 0); metres = try c.opt(.metres); received = try c.get(.received, 0)
         strokes = try c.opt(.strokes); putts = try c.opt(.putts); fairway = try c.opt(.fairway); at = try c.opt(.at)
+        pickedUp = try c.get(.pickedUp, false)
+    }
+    public func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(number, forKey: .number); try c.encode(par, forKey: .par); try c.encode(index, forKey: .index)
+        try c.encodeIfPresent(metres, forKey: .metres); try c.encode(received, forKey: .received)
+        try c.encodeIfPresent(strokes, forKey: .strokes); try c.encodeIfPresent(putts, forKey: .putts)
+        try c.encodeIfPresent(fairway, forKey: .fairway)
+        if pickedUp { try c.encode(true, forKey: .pickedUp) }
+        try c.encodeIfPresent(at, forKey: .at)
     }
     public var isPlayed: Bool { strokes != nil }
     /// Stableford points for what was played; nil while not played.
@@ -285,6 +330,8 @@ public struct Round: Record, Sendable {
         let all = played.compactMap(\.putts)
         return all.isEmpty ? nil : all.reduce(0, +)
     }
+    /// The holes whose putts were counted (a hole that was picked up has none): what "putts a hole" divides by.
+    public var holesWithPutts: Int { played.filter { $0.putts != nil }.count }
     /// Fairways hit, of the holes with a fairway where it was marked; nil when none was marked.
     public var fairways: (hit: Int, of: Int)? {
         let marked = played.filter { Fairway.applies(par: $0.par) }.compactMap(\.knownFairway)
@@ -312,14 +359,19 @@ public struct Round: Record, Sendable {
             guard let theirs = other.hole(out.holes[i].number), let when = theirs.at else { continue }
             let mine = out.holes[i].at ?? .distantPast
             let newer = when > mine || (when == mine && theirs.playKey > out.holes[i].playKey)
-            if newer { out.holes[i].strokes = theirs.strokes; out.holes[i].putts = theirs.putts; out.holes[i].fairway = theirs.fairway; out.holes[i].at = when }
+            if newer {
+                out.holes[i].strokes = theirs.strokes; out.holes[i].putts = theirs.putts; out.holes[i].fairway = theirs.fairway
+                out.holes[i].pickedUp = theirs.pickedUp; out.holes[i].at = when
+            }
         }
+        // A picked-up hole from one copy, the strokes received from the other: it counts afresh.
+        out.settlePickedUp()
         return out
     }
 }
 extension RoundHole {
     /// Settles two saves of one hole made in the very same millisecond the same way on every device.
-    var playKey: String { "\(strokes ?? -1)|\(putts ?? -1)|\(fairway ?? "")" }
+    var playKey: String { "\(strokes ?? -1)|\(putts ?? -1)|\(fairway ?? "")|\(pickedUp ? 1 : 0)" }
 }
 
 // MARK: - The handicap
@@ -349,7 +401,8 @@ public struct HandicapEntry: Record, Sendable {
 // MARK: - The whole file
 
 public struct GolfData: Codable, Equatable, Sendable {
-    public static let currentFormat = 1
+    /// 2 since 0.3: the places of tee and green, a note per hole, "picked up".
+    public static let currentFormat = 2
     public var format: Int
     public var courses: [Course]
     public var rounds: [Round]

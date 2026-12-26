@@ -62,6 +62,7 @@ struct CourseEditor: View {
                         }
                     }
                 }
+                CardPhotoSection(course: $course, holes: $holes, teeID: $teeID, isNew: isNew)
                 HStack(spacing: Theme.gap) {
                     ChoiceButton(title: "9 holes", symbol: nil, chosen: course.holeCount == 9, colour: Theme.courses, id: "editor-9") { course.holeCount = 9 }
                     ChoiceButton(title: "18 holes", symbol: nil, chosen: course.holeCount == 18, colour: Theme.courses, id: "editor-18") { course.holeCount = 18 }

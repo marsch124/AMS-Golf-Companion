@@ -1,0 +1,10 @@
+AMS Golf Companion 0.3 — Mac
+
+Update ALL your devices: a device still on 0.2 says "needs update" and saves nothing until it is updated.
+
+1. The hole's picture: open the hole screen of a round at the course that is on the map already — the satellite picture of the hole is under the numbers. Click it to see it bigger; Escape closes it. (The distance to the green is on iPhone and iPad only.)
+2. Place the holes — easiest on the Mac: Courses → one of your other courses → "Place the holes on the map". Click the middle of the tee, then the middle of the green, then any bend; "Hole 2 ›" goes on; Save at the end.
+3. A course from a photo: Add a course → "Read the card from a photo" → choose a photo or a picture file of a scorecard.
+4. Picked up, a note for each hole, 17 situations and a search in Rules help: as on the iPhone.
+
+The Lock Screen card is on iPhone and iPad only.

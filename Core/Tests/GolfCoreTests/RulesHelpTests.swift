@@ -5,7 +5,7 @@ import XCTest
 // to the official rule. Its marks stand for nothing else in the app.
 final class RulesHelpTests: XCTestCase {
     func testEverySituationIsShortAndLinksToItsOfficialRule() {
-        XCTAssertEqual(RulesHelp.situations.count, 12)
+        XCTAssertEqual(RulesHelp.situations.count, 17)
         XCTAssertEqual(Set(RulesHelp.situations.map(\.id)).count, RulesHelp.situations.count)
         XCTAssertEqual(Set(RulesHelp.situations.map(\.symbol)).count, RulesHelp.situations.count, "one mark a situation")
         for s in RulesHelp.situations {
@@ -33,5 +33,18 @@ final class RulesHelpTests: XCTestCase {
         for s in RulesHelp.situations { XCTAssertFalse(taken.contains(s.symbol), "\(s.symbol) already means something else") }
         XCTAssertTrue(Guide.parts.contains { $0.id == "rules" }, "How it works has the part")
         XCTAssertTrue(Guide.signs.contains { $0.hex == Guide.Hex.rules }, "Signs in this app names the brown")
+    }
+
+    func testSearchFindsTheSituationsThatHoldEveryTypedWord() {
+        let ids = { (text: String) in RulesHelp.search(text).map(\.id) }
+        XCTAssertEqual(RulesHelp.search("").count, 17)
+        XCTAssertEqual(RulesHelp.search("   "), RulesHelp.situations)
+        XCTAssertTrue(ids("BUNKER").contains("bunker"))
+        XCTAssertFalse(ids("bunker").contains("lost"))
+        XCTAssertTrue(ids("penalty area").contains("water"))
+        XCTAssertEqual(ids("flagstick  accident"), ["hits"], "every word, wherever it stands")
+        XCTAssertEqual(ids("búnker sand"), ids("bunker sand"), "accents do not matter")
+        XCTAssertEqual(ids("someone\u{2019}s"), ["hits"], "the iPhone's curly apostrophe")
+        XCTAssertEqual(ids("zzzz"), [])
     }
 }

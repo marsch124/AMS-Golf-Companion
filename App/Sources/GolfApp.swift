@@ -3,8 +3,12 @@ import GolfCore
 
 @main
 struct GolfApp: App {
-    @StateObject private var store = Store()
+    @StateObject private var store = Store.shared
     @StateObject private var nav = Nav()
+
+    /// − and + on the Lock Screen card must find the app also when iOS starts it in the background. (The store
+    /// itself is NOT made here: this runs before iOS has set the app up.)
+    init() { LockCard.atLaunch() }
 
     var body: some Scene {
         WindowGroup {
@@ -117,6 +121,7 @@ struct RootView: View {
         }
         .tint(Theme.play)
         .notSavedAlert(onSheet: false)
+        .modifier(OpensFromLockCard())
         .onAppear { store.firstScreenShown(); openForPictures() }
         .onChange(of: phase) { _, new in
             if new == .active { store.cameToFront() }

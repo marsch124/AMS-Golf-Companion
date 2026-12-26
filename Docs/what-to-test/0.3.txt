@@ -1,0 +1,16 @@
+AMS Golf Companion 0.3 — iPhone and iPad
+
+Update ALL your devices: 0.3 keeps new things in your data, and a device still on 0.2 says "needs update" and saves nothing until it is updated.
+
+1. THE HOLE'S PICTURE. One of your courses has all 18 holes on the map already (the places come from OpenStreetMap). Start a round there: under the numbers is the satellite picture of the hole, tee left, green right, a white line between. Tap it: the hole over the whole screen, tee at the bottom; move and pinch it.
+2. DISTANCE TO THE GREEN. On the picture tap "Show my distance" and choose "Allow While Using App" (with "Allow Once" it asks again next time). On the course it shows a blue dot and, for example, "148 m to the middle of the green". At home it says "You are not at this hole".
+3. PLACE THE HOLES for your other courses: Courses → the course → "Place the holes on the map". Tap the middle of the tee, then the middle of the green, then any bend; "Hole 2 ›" goes on. Undo takes the last tap back. Save at the end. About 3 minutes a course.
+4. PICKED UP. On a hole tap "Picked up" (top right of Strokes): it writes the strokes that give no points and counts no putts. Minus, plus or a second tap take it back. The card says "picked up" under the hole.
+5. A NOTE FOR A HOLE. "Add a note for this hole" under the picture. It shows at the top every time you play that hole; tap it to change it.
+6. LOCK SCREEN CARD. Start a round, open a hole, lock the iPhone: a card shows the hole and your strokes with − and +. Tap + twice, open the app: the strokes are there. "Next hole" stays in the app. Settings has a switch for the card.
+7. COURSE FROM A PHOTO. Courses → Add a course → "Read the card from a photo". Take a photo of a scorecard straight from above. It fills par, index and metres; check every number; Cancel throws it away.
+8. RULES HELP has 17 situations (5 new: ball hits the flag or a person, wrong green, club hits the ball twice, on the tee, whose turn) and a search field at the top.
+
+Please tell me: is the hole's picture big enough to be of use? Does the distance agree with your Garmin? How well did it read your scorecard?
+
+Not in this version yet: a course from the internet, and strokes from the Garmin watch.

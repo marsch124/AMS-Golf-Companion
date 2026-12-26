@@ -31,6 +31,14 @@ final class StartLog: @unchecked Sendable {
         note("Start, version \(version).")
     }
 
+    /// The app was started in the background (a tap on − or + on the Lock Screen card while it was not running):
+    /// no first screen is to come, so the next start must not read this one as a start that hung.
+    func startedInBackground() {
+        guard isOn else { return }
+        UserDefaults.standard.set(true, forKey: StartLog.reachedScreen)
+        note("Started in the background, for the Lock Screen card.")
+    }
+
     /// The first screen is drawn.
     func reachedScreen(after: TimeInterval) {
         guard isOn else { return }

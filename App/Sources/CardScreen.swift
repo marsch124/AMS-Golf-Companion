@@ -12,8 +12,9 @@ struct CardTable: View {
             row(["Hole", "Par", "Strokes", "Points", "Putts"], header: true)
             ForEach(round.holes) { h in
                 Button { onTap(h) } label: {
+                    // A hole that was picked up says so under its number.
                     row(["\(h.number)", "\(h.par)", h.strokes.map(String.init) ?? "–", round.givesStrokes ? (h.points.map(String.init) ?? "–") : "–", h.putts.map(String.init) ?? "–"],
-                        tint: h.isPlayed ? nil : Color.secondary)
+                        tint: h.isPlayed ? nil : Color.secondary, under: h.pickedUp ? "picked up" : nil)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(label(h))
@@ -34,7 +35,7 @@ struct CardTable: View {
 
     private func label(_ h: RoundHole) -> String {
         guard let s = h.strokes else { return "Hole \(h.number), par \(h.par), not played" }
-        var text = "Hole \(h.number), par \(h.par), \(count(s, "stroke"))"
+        var text = "Hole \(h.number), par \(h.par), \(h.pickedUp ? "picked up, counts as " : "")\(count(s, "stroke"))"
         if round.givesStrokes, let p = h.points { text += ", \(count(p, "point"))" }
         if let p = h.putts { text += ", \(count(p, "putt"))" }
         return text
@@ -162,7 +163,14 @@ struct CardScreen: View {
     }
 
     private func finishQuestion(_ r: Round) -> String {
-        let open = r.holes.count - r.holesPlayed
-        return open > 0 ? "Finish with \(count(open, "hole")) not played? You can still type them later from the card." : "Finish this round?"
+        var open = r.holes.count - r.holesPlayed
+        // Numbers typed for the hole in play and not saved yet (they can come from the Lock Screen card) are saved
+        // by Finish: the question names that hole and does not count it as "not played".
+        var first = ""
+        if let t = store.typedNotSaved(in: r.id) {
+            if !t.played { open -= 1 }
+            first = t.pickedUp ? " Hole \(t.hole) is saved first, as picked up." : " Hole \(t.hole) is saved first, with \(count(t.strokes, "stroke"))."
+        }
+        return (open > 0 ? "Finish with \(count(open, "hole")) not played? You can still type them later from the card." : "Finish this round?") + first
     }
 }

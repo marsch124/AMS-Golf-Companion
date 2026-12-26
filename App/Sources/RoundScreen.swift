@@ -78,7 +78,7 @@ struct RoundScreen: View {
                 tile("Points", "\(p)", "Stableford", "star.fill", Theme.points, "round-points")
             }
             if let putts = round.putts {
-                tile("Putts", "\(putts)", round.holesPlayed > 0 ? "\((Double(putts) / Double(round.holesPlayed)).formatted(.number.precision(.fractionLength(1)))) a hole" : "", "smallcircle.filled.circle", Theme.play, "round-putts")
+                tile("Putts", "\(putts)", round.holesWithPutts > 0 ? "\((Double(putts) / Double(round.holesWithPutts)).formatted(.number.precision(.fractionLength(1)))) a hole" : "", "smallcircle.filled.circle", Theme.play, "round-putts")
             }
             if let f = round.fairways {
                 tile("Fairways hit", "\(f.hit) of \(f.of)", f.of > 0 ? "\(Int((Double(f.hit) / Double(f.of) * 100).rounded())) %" : "", "road.lanes", Theme.play, "round-fairways")

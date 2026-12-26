@@ -71,6 +71,126 @@ final class GolfUITests: XCTestCase {
         XCTAssertTrue(el(app, "guide-part-hole").exists)
     }
 
+    /// Settings has the switch for the Lock Screen card (iPhone and iPad only — a Mac has no Lock Screen card).
+    /// The card itself lives on the Lock Screen, outside the app: this test does not wait for it.
+    func testLockScreenCardSwitchIsInSettings() throws {
+        #if os(macOS)
+        throw XCTSkip("the Lock Screen card is for iPhone and iPad")
+        #else
+        let app = launch(["-open", "settings"])
+        XCTAssertTrue(el(app, "settings-version").waitForExistence(timeout: 20))
+        XCTAssertTrue(el(app, "settings-lock-card").exists, "the row for the Lock Screen card")
+        #endif
+    }
+
+    /// The Lock Screen card itself, on the real path (no sample data) — it lives on the Lock Screen, outside the
+    /// app, so this test drives the simulator's Lock Screen. Run by hand on a simulator with a fresh install:
+    ///   TEST_RUNNER_LOCK_CARD=1 xcodebuild test … -only-testing:AMSGolfCompanionUITests/GolfUITests/testLockScreenCardOnARealStart
+    /// A round is started and the device locked: the card shows the hole. + on the card counts; with the app
+    /// STOPPED a tap still counts (iOS starts the app in the background for it); the app then shows the same
+    /// number as typed, the hole is saved only by "Next hole"; + with the card screen in front is saved by
+    /// "Finish the round now"; and the finished round takes the card away.
+    func testLockScreenCardOnARealStart() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("runs on a simulator only: on a real device or a Mac it would type into the real data")
+        #else
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["LOCK_CARD"] == "1", "run by hand: it locks the simulator")
+        let app = XCUIApplication()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(el(app, "home-screen").waitForExistence(timeout: 30))
+        guard el(app, "home-add-course").waitForExistence(timeout: 20) else { throw XCTSkip("needs a fresh install: the app already holds data") }
+        el(app, "home-add-course").tap()
+        let name = el(app, "editor-name")
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap(); name.typeText("Test Nine")
+        el(app, "editor-9").tap()
+        for n in 1...9 { app.segmentedControls["editor-par-\(n)"].buttons["4"].tap() }
+        el(app, "editor-save").tap()
+        XCTAssertTrue(el(app, "home-start").waitForExistence(timeout: 5))
+        el(app, "home-start").tap()
+        XCTAssertTrue(el(app, "start-go").waitForExistence(timeout: 5))
+        el(app, "start-go").tap()
+        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 5))
+        el(app, "hole-strokes-plus").tap()
+        XCTAssertEqual(el(app, "hole-strokes").label, "5 strokes")
+
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        func onCard(_ id: String, _ label: String) -> XCUIElement {
+            board.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@", id, label)).firstMatch
+        }
+        func cardSays(_ start: String, _ why: String) {
+            let line = board.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+            XCTAssertTrue(line.waitForExistence(timeout: 20), why)
+        }
+        func picture(_ name: String) {
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+        }
+        func lock() {
+            XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2)
+            XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton")); sleep(2)   // the screen comes on, still locked
+        }
+        func unlock() {
+            board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.995)).press(forDuration: 0.05, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+            sleep(2)
+        }
+
+        lock()
+        let plus = onCard("lockcard-plus", "One stroke more"), minus = onCard("lockcard-minus", "One stroke fewer")
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "the card is on the Lock Screen")
+        cardSays("5 stroke", "the card shows what was typed in the app")
+        picture("lock-1-card")
+        plus.tap(); plus.tap()
+        cardSays("7 stroke", "+ on the card counts")
+        picture("lock-2-plus")
+
+        // The app is not running: iOS starts it in the background for the tap.
+        app.terminate()
+        sleep(2)
+        XCTAssertTrue(minus.waitForExistence(timeout: 10), "the card stays when the app is stopped")
+        minus.tap()
+        cardSays("6 stroke", "− counts with the app stopped")
+        picture("lock-3-stopped")
+
+        unlock()
+        app.launch()
+        XCTAssertTrue(el(app, "home-go-on").waitForExistence(timeout: 30), "the round in progress is still there")
+        el(app, "home-go-on").tap()
+        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 5))
+        XCTAssertEqual(el(app, "hole-strokes").label, "6 strokes", "the app shows what the card counted")
+        // Nothing was saved by the card: the hole is saved by "Next hole".
+        el(app, "hole-next").tap()
+        XCTAssertTrue(el(app, "hole-running").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "hole-running").label.contains("6 strokes"), el(app, "hole-running").label)
+
+        // Hole 2 is in play. With the card screen in front, + on the Lock Screen counts for it …
+        el(app, "hole-card").tap()
+        XCTAssertTrue(el(app, "card-finish").waitForExistence(timeout: 5))
+        lock()
+        XCTAssertTrue(plus.waitForExistence(timeout: 20), "the card moved to hole 2")
+        cardSays("4 stroke", "hole 2 starts at par")
+        plus.tap()
+        cardSays("5 stroke", "+ counts for hole 2")
+        unlock()
+        app.activate()
+        // … and "Finish the round now" saves those strokes before it finishes: nothing counted is thrown away.
+        XCTAssertTrue(el(app, "card-finish").waitForExistence(timeout: 10))
+        el(app, "card-finish").tap()
+        let finish = app.buttons["Finish round"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        finish.tap()
+        let total = el(app, "round-strokes")
+        XCTAssertTrue(total.waitForExistence(timeout: 5))
+        XCTAssertTrue(total.label.contains("11"), "6 on hole 1 and 5 on hole 2: \(total.label)")
+        // The round is finished: the card is gone.
+        lock()
+        sleep(3)
+        picture("lock-4-gone")
+        XCTAssertFalse(plus.exists, "no round in play, no card")
+        unlock()
+        #endif
+    }
+
     /// The real path, with no sample data: the app as it starts on a new phone without iCloud (a simulator has
     /// none). Type a course, play one hole, stop the app in the middle of the next hole — it must go on there,
     /// with the strokes already counted on that hole. Needs a fresh install (remove the app from the simulator
@@ -99,7 +219,7 @@ final class GolfUITests: XCTestCase {
         let typed = el(app, "hole-strokes").label
         el(app, "hole-rules").tap()
         XCTAssertTrue(el(app, "rules-row-lost").waitForExistence(timeout: 5))
-        XCTAssertTrue(el(app, "rules-row-drop").exists, "all twelve are in the list")
+        XCTAssertTrue(el(app, "rules-row-drop").exists, "the whole list is there")
         el(app, "rules-row-water").tap()
         XCTAssertTrue(el(app, "rule-line-0").waitForExistence(timeout: 5))
         XCTAssertTrue(el(app, "rule-cost").label.contains("penalty stroke"))
@@ -116,6 +236,23 @@ final class GolfUITests: XCTestCase {
         XCTAssertTrue(el(app, "home-rules").waitForExistence(timeout: 5))
         el(app, "home-rules").tap()
         XCTAssertTrue(el(app, "rules-row-lost").waitForExistence(timeout: 5))
+    }
+
+    /// The search field of Rules help leaves only the situations that hold what was typed, and says so in one line
+    /// when there is none.
+    func testRulesHelpSearchFindsASituation() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-open", "rules"]
+        app.launch()
+        XCTAssertTrue(el(app, "rules-row-lost").waitForExistence(timeout: 20))
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap(); field.typeText("bunker")
+        XCTAssertTrue(el(app, "rules-row-lost").waitForNonExistence(timeout: 5))
+        XCTAssertTrue(el(app, "rules-row-bunker").exists)
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "bunker".count) + "zzzz")
+        XCTAssertTrue(el(app, "rules-none").waitForExistence(timeout: 5))
+        XCTAssertFalse(el(app, "rules-row-bunker").exists)
     }
 
     /// A save that cannot be kept (a newer version of the app has saved the data) says "Not saved" on the very
@@ -191,5 +328,100 @@ final class GolfUITests: XCTestCase {
         remove.tap()
         XCTAssertTrue(el(app, "home-start").waitForExistence(timeout: 5), "back on the first screen, ready for a new round")
         XCTAssertFalse(el(app, "home-go-on").exists)
+    }
+
+    /// Reading a card fills the editor's rows and says what came in (an invented reading, no camera); nothing is saved.
+    func testReadingACardFillsTheEditor() {
+        let app = launch(["-open", "courses", "-readCard", "sample"])
+        XCTAssertTrue(el(app, "courses-add").waitForExistence(timeout: 20))
+        el(app, "courses-add").tap()
+        let said = el(app, "editor-read-result")
+        XCTAssertTrue(said.waitForExistence(timeout: 5))
+        XCTAssertTrue(said.label.contains("par for 18 holes, index for 18, metres for 16"), said.label)
+        XCTAssertTrue(el(app, "editor-read-card").exists)
+        let metres = app.textFields["editor-metres-1"]
+        XCTAssertTrue(metres.waitForExistence(timeout: 5))
+        XCTAssertEqual(metres.value as? String, "333")
+        XCTAssertTrue(app.segmentedControls["editor-par-2"].buttons["3"].isSelected)
+        el(app, "editor-cancel").tap()
+        XCTAssertTrue(el(app, "courses-add").waitForExistence(timeout: 5), "Cancel throws the reading away")
+    }
+
+    /// 0.3 on the hole screen: the hole's picture with the metres to the green, the player's note for the hole,
+    /// and "Picked up" — which writes the strokes that give no points and shows on the card.
+    func testTheHoleScreenHasItsPictureNoteAndPickedUp() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "-open", "hole", "-here", "0.55"]
+        app.launch()
+        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 20))
+        XCTAssertTrue(el(app, "hole-map").exists, "the hole's picture")
+        XCTAssertTrue(el(app, "hole-distance").label.hasSuffix("m to the middle of the green"), el(app, "hole-distance").label)
+        XCTAssertTrue(el(app, "hole-note").label.contains("Aim left"), "the note written for this hole")
+
+        // Hole 14: par 4 with 1 stroke received, so picked up counts as 4 + 2 + 1 = 7 and gives no points.
+        el(app, "hole-picked-up").tap()
+        XCTAssertEqual(el(app, "hole-strokes").label, "7 strokes")
+        XCTAssertEqual(el(app, "hole-name").label, "Picked up: counts as 7")
+        XCTAssertEqual(el(app, "hole-points").label, "0 points")
+        XCTAssertFalse(el(app, "hole-putts-minus").isEnabled, "no putts are counted for a hole that was picked up")
+        // Counting strokes again means it is played out after all.
+        el(app, "hole-strokes-minus").tap()
+        XCTAssertEqual(el(app, "hole-name").label, "Double bogey")
+        el(app, "hole-picked-up").tap()
+        el(app, "hole-card").tap()
+        XCTAssertTrue(el(app, "card-hole-14").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "card-hole-14").label.contains("picked up, counts as 7 strokes"), el(app, "card-hole-14").label)
+        el(app, "card-go-on").tap()
+        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 5))
+        XCTAssertEqual(el(app, "hole-name").label, "Picked up: counts as 7", "still chosen on the way back")
+
+        // A tap on the picture shows it bigger, with whose places these are.
+        el(app, "hole-map").tap()
+        XCTAssertTrue(el(app, "holemap-done").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "holemap-credit").label.contains("OpenStreetMap contributors"))
+        el(app, "holemap-done").tap()
+
+        // The note is changed with Cancel and Save.
+        XCTAssertTrue(el(app, "hole-note").waitForExistence(timeout: 5))
+        el(app, "hole-note").tap()
+        let box = app.textViews["holenote-text"]
+        XCTAssertTrue(box.waitForExistence(timeout: 5))
+        box.tap(); box.typeText(" Driver.")
+        el(app, "holenote-save").tap()
+        XCTAssertTrue(el(app, "hole-next").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "hole-note").label.contains("Driver."), el(app, "hole-note").label)
+    }
+
+    /// "Place the holes": each hole's tee and green are tapped on the picture; Undo takes the last tap back.
+    func testPlacingTheHolesOfACourse() {
+        let app = launch(["-open", "course"])
+        XCTAssertTrue(el(app, "course-place").waitForExistence(timeout: 20))
+        XCTAssertTrue(el(app, "course-placed").label.contains("On the map: 18 of 18 holes"), el(app, "course-placed").label)
+        el(app, "course-place").tap()
+        let says = el(app, "place-instruction")
+        XCTAssertTrue(says.waitForExistence(timeout: 5))
+        XCTAssertTrue(says.label.hasPrefix("Hole 1 is on the map"), says.label)
+        // The sample's first hole has one bend: Undo takes the bend, then the green.
+        el(app, "place-undo").tap()
+        el(app, "place-undo").tap()
+        XCTAssertEqual(says.label, "Hole 1: now tap the middle of the green")
+        XCTAssertEqual(el(app, "place-count").label, "On the map: 17 of 18 holes")
+        // Something was changed: Cancel asks first, and "Go on placing" keeps the page with its taps.
+        el(app, "place-cancel").tap()
+        let stay = app.buttons["Go on placing"]
+        XCTAssertTrue(stay.waitForExistence(timeout: 5), "Cancel asks before the taps are thrown away")
+        XCTAssertTrue(app.buttons["Leave without saving"].exists)
+        stay.tap()
+        XCTAssertEqual(el(app, "place-count").label, "On the map: 17 of 18 holes")
+        // A tap on open ground of the picture (not on a mark, not on the map's own "Legal" corner).
+        app.maps.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.3)).tap()
+        // A tap counts after a moment (two quick taps are the map's "look closer").
+        expectation(for: NSPredicate(format: "label BEGINSWITH %@", "Hole 1 is on the map"), evaluatedWith: says)
+        waitForExpectations(timeout: 5)
+        XCTAssertEqual(el(app, "place-count").label, "On the map: 18 of 18 holes")
+        el(app, "place-next").tap()
+        XCTAssertTrue(says.label.hasPrefix("Hole 2 is on the map"), says.label)
+        el(app, "place-save").tap()
+        XCTAssertTrue(el(app, "course-place").waitForExistence(timeout: 5), "Save closes the page")
     }
 }

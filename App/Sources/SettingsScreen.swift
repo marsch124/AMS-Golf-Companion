@@ -84,6 +84,8 @@ struct SettingsScreen: View {
                 .background(Theme.cardBack, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
                 Text("A round uses the value that was in force on its day.").font(.footnote).foregroundStyle(.secondary).padding(.leading, 4)
             }
+            // iPhone and iPad only (nothing on the Mac): the switch for the Lock Screen card.
+            LockCardSetting()
 
             PartHeading(text: "iCloud", colour: Theme.storage).padding(.top, 4).padding(.leading, 4)
             Card {

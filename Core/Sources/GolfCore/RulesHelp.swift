@@ -2,9 +2,11 @@ import Foundation
 
 // "Rules help": what to do in the situations a golfer meets most — each in three or four plain one-sentence lines,
 // with a link to the official rule. For stroke play and Stableford (not match play).
+// Seventeen situations; a search over them filters the list.
 // 🚨 The words are our own. The official Rules of Golf (The R&A and USGA) are copyrighted and are never copied
-// in: the app only links to them. The lines were checked against the rules in force since January 2023
-// (The R&A's pages, 26 Dec 2026) and by a second reviewer. When the official rules change, they are read again.
+// in: the app only links to them. The first twelve situations were checked against the rules in force
+// since January 2023 (The R&A's pages, 26 Dec 2026) and by a second reviewer; five more were added in 0.3.
+// When the official rules change, they are read again.
 // Each line is the common case in one sentence — not every exception of the rule.
 // A reminder, not the rule book: the club's local rules and the official text decide — the screens say so.
 
@@ -109,5 +111,52 @@ public enum RulesHelp {
             "It rolls out again: place it where it touched the ground on the second drop.",
             "A club-length is your longest club except the putter.",
         ], rule: "14.3"),
+        Situation(id: "hits", title: "Ball hits the flag, a person or a bag", symbol: "burst.fill", cost: "No penalty", lines: [
+            "Your moving ball hits the flagstick, a person, an animal or someone's equipment by accident: no penalty for anyone.",
+            "Play the ball from where it comes to rest.",
+            "A putt that hits someone else or their things on the green, but not whoever tends the flag, does not count: putt again.",
+            "Nobody may stop or turn a moving ball on purpose: that costs 2 penalty strokes.",
+        ], rule: "11.1"),
+        Situation(id: "wronggreen", title: "On a wrong green", symbol: "nosign", cost: "Free drop, and you must take it", lines: [
+            "Your ball lies on the green of another hole, or that green is in the way of your stance or swing: you may not play it there.",
+            "Find the nearest place off that green, not nearer your hole, where it is no longer in your way.",
+            "Drop within one club-length of that place, without penalty.",
+            "Playing from the wrong green costs 2 penalty strokes.",
+        ], rule: "13.1"),
+        Situation(id: "twice", title: "Club hits the ball twice", symbol: "2.circle.fill", cost: "Counts as one stroke", lines: [
+            "Your club hits the ball more than once in one swing by accident: it counts as one stroke, without penalty.",
+            "Play the ball from where it comes to rest.",
+            "Strike the ball with the head of the club; pushing, scraping or scooping it costs 2 penalty strokes.",
+            "A practice swing that moves your ball is not a stroke: see Ball moved.",
+        ], rule: "10.1"),
+        // The two dots are the two tee-markers.
+        Situation(id: "tee", title: "On the tee", symbol: "circle.grid.2x1.fill", cost: "Ball falls off the tee: no penalty", lines: [
+            "Tee the ball between the two tee-markers or up to two club-lengths behind them; your feet may stand outside.",
+            "The ball falls off the tee, or you knock it off, before you made a stroke at it: no penalty, tee it again.",
+            "A swing meant to hit the ball that misses counts as a stroke; a ball still in the teeing area may be teed again.",
+            "Played from outside the teeing area in stroke play: 2 penalty strokes, and you play again from inside it.",
+        ], rule: "6.2"),
+        Situation(id: "turn", title: "Whose turn is it", symbol: "person.2.fill", cost: "No penalty in stroke play", lines: [
+            "On the first tee the order is as drawn or agreed; after that the lowest score on the last hole tees off first.",
+            "After the tee shots the ball farthest from the hole is played first.",
+            "Stroke play: playing out of turn has no penalty, and playing when ready, where it is safe, is encouraged.",
+            "Match play: your opponent may make you play the stroke again in the right order.",
+        ], rule: "6.4"),
     ]
+
+    /// The situations that hold every typed word, in the title, the cost or a line; capitals and accents do not
+    /// matter. Nothing typed: all of them. Always in the list's own order.
+    public static func search(_ text: String) -> [Situation] {
+        let words = text.split(whereSeparator: \.isWhitespace).map { plain(String($0)) }
+        guard !words.isEmpty else { return situations }
+        return situations.filter { s in
+            let all = plain(([s.title, s.cost] + s.lines).joined(separator: " "))
+            return words.allSatisfy { all.contains($0) }
+        }
+    }
+
+    /// Small letters without accents; the iPhone's curly apostrophe counts as the straight one in the texts.
+    private static func plain(_ s: String) -> String {
+        s.replacingOccurrences(of: "\u{2019}", with: "'").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
 }

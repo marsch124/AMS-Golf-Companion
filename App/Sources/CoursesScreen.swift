@@ -62,6 +62,7 @@ struct CourseScreen: View {
     @EnvironmentObject private var nav: Nav
     @Environment(\.colorScheme) private var scheme
     @State private var changing = false
+    @State private var placing = false
     @State private var confirmRemove = false
     @State private var opened = false
     @State private var teeID = ""
@@ -118,6 +119,22 @@ struct CourseScreen: View {
                         }
                         .background(Theme.cardBack, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
                         .accessibilityIdentifier("course-holes")
+                        // Where the holes lie on the map: how many are placed, and the way to place them.
+                        PartHeading(text: "On the map", colour: Theme.courses).padding(.top, 4).padding(.leading, 4)
+                        Card {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(c.placedLine ?? "No hole is on the map yet").font(.subheadline.weight(.semibold))
+                                Text("A hole on the map shows its picture on the hole screen and, on iPhone and iPad, the metres to the green.")
+                                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                if let credit = c.creditLine {
+                                    Text(credit + ".").font(.footnote).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("course-placed")
+                        Button { placing = true } label: { Label("Place the holes on the map", systemImage: "mappin.and.ellipse") }
+                            .buttonStyle(TintButtonStyle(colour: Theme.courses)).accessibilityIdentifier("course-place")
                     }
                     Button { changing = true } label: { Label("Change this course", systemImage: "pencil") }
                         .buttonStyle(MainButtonStyle(colour: Theme.courses)).accessibilityIdentifier("course-change")
@@ -125,7 +142,13 @@ struct CourseScreen: View {
                         .buttonStyle(TintButtonStyle(colour: Theme.storage, height: 40)).accessibilityIdentifier("course-remove")
                 }
                 .sheet(isPresented: $changing) { CourseEditor(course: c) }
-                .onAppear { if store.isTestRun, PictureArgs.sheet == "editor", !opened { opened = true; changing = true } }
+                .bigPage(isPresented: $placing) { PlaceHolesScreen(courseID: c.id) }
+                .onAppear {
+                    guard store.isTestRun, !opened else { return }
+                    opened = true
+                    if PictureArgs.sheet == "editor" { changing = true }
+                    if PictureArgs.sheet == "place" { placing = true }
+                }
                 .confirmationDialog("Remove \(c.name)? Rounds played there stay, with their own card.", isPresented: $confirmRemove, titleVisibility: .visible) {
                     Button("Remove course", role: .destructive) {
                         if store.removeCourse(courseID) { nav.back() }

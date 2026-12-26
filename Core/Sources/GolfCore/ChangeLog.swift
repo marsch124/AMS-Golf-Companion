@@ -13,6 +13,33 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.3", date: "26 Dec 2026", new: [
+            "The hole's picture: under the numbers on the hole screen is Apple's satellite picture of the hole, tee on the left, green on the right, with a white line from tee to green that follows the bends.",
+            "A tap on the picture shows the hole over the whole screen, tee at the bottom. There you can move and pinch it; \"Whole hole\" puts it back.",
+            "Distance to the green (iPhone and iPad): tap \"Show my distance\" on the picture once. The iPhone asks whether the app may know where you are; after that the picture shows a blue dot where you stand and, for example, \"148 m to the middle of the green\". It reads \"About\" when the position is rough, \"Finding where you stand…\" while it is too rough to use, and \"You are not at this hole\" from far away.",
+            "Without internet the picture says \"No internet\": it may stay empty. The line and the metres still work.",
+            "Your position is read only while a hole's picture is on the screen. It is not kept and not sent anywhere. \"Hide my distance\" on the big picture switches it off again.",
+            "Place the holes: a course page has \"Place the holes on the map\". On the satellite picture you tap the middle of the tee, then the middle of the green, then any bend, hole by hole. \"Find\" moves the picture to the course by its name. Undo takes the last tap back. Cancel and Save; Cancel asks first when you have tapped something.",
+            "A hole that is not on the map yet says so on the hole screen, with the button \"Place the holes\".",
+            "Hole places can also come in from a file in the app's iCloud folder, for a course that is already there. A hole you placed yourself is never changed by a file. Places that come from OpenStreetMap say so under the big picture and on the course page.",
+            "Picked up: one tap at the top of the Strokes card when you stop playing a hole. It writes the strokes that give no points (par + 2 + the strokes you get on the hole), shows \"Picked up: counts as 7\", and counts no putts. Minus, plus or a second tap take it back. The card says \"picked up\" under the hole's number.",
+            "A note for each hole: where to aim, which club, what to keep away from. It is kept with the course and shows at the top of the hole screen every time you play that hole. \"Add a note for this hole\" writes one; a tap on the note changes it; an empty box removes it.",
+            "Lock Screen card (iPhone and iPad): while you play, a card on the Lock Screen shows the hole, its par, your strokes and the points, with a minus and a plus that change the strokes without opening the app. On an iPhone with a Dynamic Island the hole and the strokes show there too.",
+            "A tap on the card opens the app on that hole. The hole is still saved with \"Next hole\" in the app: the card never saves a hole, it shows for a round of today, and it goes when the round is finished or removed.",
+            "Settings has a new switch \"Lock Screen card\". It is on at first; off takes the card away at once.",
+            "\"Finish the round now\" first saves the strokes typed for the hole in play that are not saved yet, also those counted on the Lock Screen card. Its question names that hole.",
+            "A new course from a photo of its scorecard: in the course editor, \"Read the card from a photo\" takes a photo (iPhone, iPad) or opens one, and fills par, index and metres. One line says how much came in; what could not be read stays empty. Nothing is saved until you press Save. The photo is read on the device and not kept.",
+            "It reads cards with the holes across or down, in English and Swedish, and says so when a sum on the card does not agree with the numbers read.",
+            "Rules help: five more situations, 17 in all — ball hits the flag, a person or a bag; on a wrong green; club hits the ball twice; on the tee; whose turn is it.",
+            "Rules help has a search field: it leaves only the situations that hold every word you type, and says so when there is none.",
+            "How it works has two new parts, \"The hole's picture\" and \"On the Lock Screen\". Signs in this app names the raised hand, the white line, the arrow head with the blue dot, the note, the phone with a lock, the pin, the orange dot with a number, the white dot in an orange ring, the page in a frame and the crossed-out waves.",
+        ], changed: [
+            "The hole screen: the room under the round's line, empty before, now holds the hole's picture. \"Picked up\" sits at the top right of the Strokes card, so the word Strokes moved to the left.",
+            "The course page has a new block \"On the map\" that says how many holes are placed.",
+            "On the Mac the app may now load map pictures from the internet and read a picture file you choose.",
+            "This device's own copy of your data can now be opened while the iPhone is locked (after its first unlock), so a tap on the Lock Screen card finds your round.",
+            "Your data file has a new form (2) for the hole places, the hole notes and \"picked up\". A device still on 0.2 says \"needs update\" and saves nothing until it is updated — update all your devices.",
+        ], fixed: []),
         ChangeEntry(version: "0.2", date: "26 Dec 2026", new: [
             "Rules help: what to do in twelve situations you meet on the course, each in three or four plain lines.",
             "The twelve: lost ball or out of bounds, provisional ball, water and penalty areas, unplayable ball, path or ground under repair or a puddle, plugged ball, ball moved, leaves and stones and rakes, in a bunker, on the green, wrong ball, and how to drop.",

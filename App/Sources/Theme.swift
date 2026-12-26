@@ -205,15 +205,30 @@ struct NoticeCard: View {
 /// A page: scrolling cards on the grouped background, 8 at the edges, as wide as reads well.
 struct Page<Content: View>: View {
     var maxWidth: CGFloat = 640
+    /// The cards are at least as high as the screen: a card that can grow (a hole's picture) then takes the room
+    /// that is left, and on a small screen the page scrolls as always.
+    var fills = false
     @ViewBuilder var content: Content
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.gap) { content }
-                .padding(Theme.edge)
-                .frame(maxWidth: maxWidth)
-                .frame(maxWidth: .infinity)
+        if fills {
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.gap) { content }
+                        .padding(Theme.edge)
+                        .frame(maxWidth: maxWidth)
+                        .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
+                }
+            }
+            .background(Theme.page)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.gap) { content }
+                    .padding(Theme.edge)
+                    .frame(maxWidth: maxWidth)
+                    .frame(maxWidth: .infinity)
+            }
+            .background(Theme.page)
         }
-        .background(Theme.page)
     }
 }
 

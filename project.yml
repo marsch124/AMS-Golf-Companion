@@ -14,8 +14,8 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
     # The version lives here only; the Info.plist reads it from these two.
-    MARKETING_VERSION: "0.2"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "0.3"
+    CURRENT_PROJECT_VERSION: "4"
 packages:
   GolfCore:
     path: Core
@@ -26,8 +26,14 @@ targets:
     sources:
       - path: App/Sources
       - path: App/Resources
+      # What the app and the Lock Screen card's own program must agree on (iPhone and iPad; empty on the Mac).
+      - path: Shared
     dependencies:
       - package: GolfCore
+      # The Lock Screen card's own program: built and put into the app for iPhone and iPad only, never the Mac.
+      - target: GolfCard
+        embed: true
+        destinationFilters: [iOS]
     entitlements:
       path: App/Config/App.entitlements
       properties:
@@ -74,12 +80,44 @@ targets:
         # A Mac category — a wrong one makes the Mac TestFlight install fail.
         LSApplicationCategoryType: public.app-category.sports
         ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: "To read a scorecard, the app takes a photo of it. The photo stays on this device."
         UIApplicationSupportsIndirectInputEvents: true
+        # Asked only after a tap on "Show my distance" on the hole screen (iPhone and iPad).
+        NSLocationWhenInUseUsageDescription: To show how many metres are left to the green, the app reads where you stand while the hole screen is open. Nothing is kept or sent.
         UIFileSharingEnabled: false
+        # The Lock Screen card (iPhone and iPad): the hole and the strokes while a round is being played.
+        NSSupportsLiveActivities: true
         UILaunchScreen:
           UIColorName: ""
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  # The Lock Screen card's own little program (iPhone and iPad only). iOS runs it to DRAW the card on the Lock
+  # Screen and in the Dynamic Island; it reads and writes nothing. − and + run inside the app. Its version and
+  # build number are the app's (the two at the top of this file) — App Store Connect wants them equal.
+  GolfCard:
+    type: app-extension
+    supportedDestinations: [iOS]
+    sources:
+      - path: GolfCard/Sources
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.schabbauer.AMSGolfCompanion.GolfCard
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: GolfCard/Config/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        # Lives inside the app only: an archive must hold ONE product (else it cannot be uploaded).
+        SKIP_INSTALL: YES
+    info:
+      path: GolfCard/Config/Info.plist
+      properties:
+        CFBundleDisplayName: Golf Companion
+        CFBundleName: GolfCard
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   AMSGolfCompanionUITests:
     type: bundle.ui-testing
     supportedDestinations: [iOS, macOS]

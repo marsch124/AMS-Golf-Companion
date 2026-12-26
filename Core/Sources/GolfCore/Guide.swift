@@ -5,7 +5,7 @@ import Foundation
 // 0.1 has words and signs only; pictures of the real screens follow (they are paused for every app until 31 Dec 2026).
 
 public enum Guide {
-    public static let appVersion = "0.2"
+    public static let appVersion = "0.3"
 
     /// One mark or colour with its meaning in a few plain words.
     public struct Sign: Sendable, Equatable, Identifiable {
@@ -51,9 +51,22 @@ public enum Guide {
         Part(id: "hole", title: "The hole", symbol: "flag.fill", hex: Hex.play, lines: [
             "The strokes number starts at par; minus and plus change it.",
             "The star beside it shows your Stableford points for the hole.",
-            "Putts start at 2; change them with minus and plus.",
-            "Fairway asks where your tee shot ended; a par 3 has no fairway, so it is not asked there.",
+            "Putts start at 2; fairway asks where your tee shot ended, but not on a par 3.",
+            "\"Picked up\" is one tap for a hole you do not play out: it counts the strokes that give no points.",
             "\"Next hole\" saves the hole and moves on.",
+        ]),
+        Part(id: "picture", title: "The hole's picture", symbol: "location.fill", hex: Hex.play, lines: [
+            "Under the numbers is a satellite picture of the hole, with a white line from tee to green.",
+            "Tap it to see it bigger; there you can move and pinch it.",
+            "On iPhone and iPad, \"Show my distance\" gives the metres from where you stand to the middle of the green.",
+            "Your own note for the hole shows at the top every time you play it; tap it to change it.",
+            "A hole that is not on the map yet says so; \"Place the holes\" puts it there.",
+        ]),
+        Part(id: "lock", title: "On the Lock Screen", symbol: "lock.iphone", hex: Hex.play, lines: [
+            "On iPhone and iPad, a card on the Lock Screen shows the hole and your strokes while you play.",
+            "Its minus and plus change the strokes without opening the app.",
+            "A tap on the card opens the app; \"Next hole\" is pressed there.",
+            "The card shows for a round of today; Settings on the iPhone or iPad can switch it off.",
         ]),
         Part(id: "card", title: "The card", symbol: "list.number", hex: Hex.card, lines: [
             "Every hole in one list: par, strokes, points and putts.",
@@ -69,17 +82,17 @@ public enum Guide {
             "Older rounds brought in from your notes show their totals only.",
         ]),
         Part(id: "rules", title: "Rules help", symbol: "questionmark.circle.fill", hex: Hex.rules, lines: [
-            "Rules help says what to do in twelve situations, each in three or four plain lines.",
+            "Rules help says what to do in 17 situations, each in three or four plain lines.",
+            "The search field at the top finds a situation by any word in it.",
             "Open it on the first screen, or with \"Rules\" at the top of the hole screen while you play.",
-            "The numbers you typed on the hole stay as they are.",
             "Each situation says what it costs; the button under it opens the official rule.",
             "It is a reminder, not the rule book: the club's local rules come first.",
         ]),
         Part(id: "courses", title: "Courses", symbol: "map.fill", hex: Hex.courses, lines: [
             "Each course has its tees with course rating and slope, and every hole with par, index and length.",
-            "\"Add a course\" lets you type a new one from its scorecard.",
+            "\"Add a course\" lets you type one from its scorecard, or read the card from a photo and check it.",
+            "\"Place the holes on the map\": tap each hole's tee and green once on the satellite picture.",
             "Strokes are given only when the tee has a rating and every hole has its own index.",
-            "A 9-hole course takes the rating of its nine or of two rounds, as the club's table gives it.",
             "A course can be played once every hole has its par; until then the first screen says \"Finish your course\".",
         ]),
         Part(id: "handicap", title: "Your handicap", symbol: "person.text.rectangle.fill", hex: Hex.handicap, lines: [
@@ -104,10 +117,20 @@ public enum Guide {
         Sign(id: "fairway-left", symbol: "arrow.up.left", hex: Hex.play, name: "Arrow up and left", meaning: "Your tee shot ended left of the fairway."),
         Sign(id: "fairway-hit", symbol: "checkmark", hex: Hex.play, name: "Tick", meaning: "Your tee shot ended on the fairway."),
         Sign(id: "fairway-right", symbol: "arrow.up.right", hex: Hex.play, name: "Arrow up and right", meaning: "Your tee shot ended right of the fairway."),
+        Sign(id: "picked-up", symbol: "hand.raised.fill", hex: Hex.play, name: "Raised hand", meaning: "Picked up: the hole was not played out and gives no points."),
+        Sign(id: "hole-line", symbol: "line.diagonal", hex: Hex.play, name: "White line", meaning: "On a hole's picture: the way from the tee to the green; the white dots are its two ends."),
+        Sign(id: "where", symbol: "location.fill", hex: Hex.play, name: "Arrow head, and the blue dot", meaning: "Where you stand, and the metres from there to the middle of the green."),
+        Sign(id: "note", symbol: "note.text", hex: Hex.play, name: "Lined note", meaning: "Your own note: for a hole, or for a round."),
+        Sign(id: "lock-card", symbol: "lock.iphone", hex: Hex.play, name: "Phone with a lock", meaning: "The Lock Screen card on iPhone and iPad: the hole and your strokes while it is locked."),
         Sign(id: "green", symbol: "figure.golf", hex: Hex.play, name: "Green", meaning: "Playing: starting a round, the hole screen, Next hole."),
         Sign(id: "blue", symbol: "list.number", hex: Hex.card, name: "Blue", meaning: "The card."),
         Sign(id: "violet", symbol: "chart.bar.fill", hex: Hex.round, name: "Violet", meaning: "Your round against your handicap."),
         Sign(id: "orange", symbol: "map.fill", hex: Hex.courses, name: "Orange", meaning: "Courses."),
+        Sign(id: "pin", symbol: "mappin.and.ellipse", hex: Hex.courses, name: "Pin", meaning: "A place: where a course is, and placing its holes on the map."),
+        Sign(id: "placed", symbol: "7.circle.fill", hex: Hex.courses, name: "Orange dot with a number", meaning: "On \"Place the holes\": a hole that is already on the map."),
+        Sign(id: "bend", symbol: "circle.circle", hex: Hex.courses, name: "White dot in an orange ring", meaning: "On \"Place the holes\": a bend of the hole you tapped."),
+        Sign(id: "offline", symbol: "wifi.slash", hex: Hex.storage, name: "Crossed-out waves", meaning: "No internet: a hole's picture may stay empty; the line and the metres still work."),
+        Sign(id: "read-card", symbol: "doc.viewfinder", hex: Hex.courses, name: "Page in a frame", meaning: "Reads a scorecard from a photo."),
         Sign(id: "plum", symbol: "person.text.rectangle.fill", hex: Hex.handicap, name: "Plum", meaning: "Your handicap."),
         Sign(id: "brown", symbol: "questionmark.circle.fill", hex: Hex.rules, name: "Brown", meaning: "Rules help."),
         Sign(id: "web", symbol: "safari.fill", hex: Hex.rules, name: "Compass", meaning: "Opens the official rule in your browser."),

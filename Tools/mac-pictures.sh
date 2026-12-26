@@ -20,7 +20,12 @@ shot() {
   # ONLY="41,49,50" takes just those pictures (a release looks at its changed pages only).
   if [ -n "${ONLY:-}" ] && ! echo ",$ONLY," | grep -q ",${n%%-*},"; then return; fi
   # Joined arguments (-open:hole): a bare word would be taken for a file to open, and no window would show.
-  open -g -n "$APP" --args -ApplePersistenceIgnoreState YES -demo "$@"; sleep 4
+  # WAIT=9 in front gives a satellite picture the time to load.
+  # FRONT=1 opens the window in front for once: a map draws nothing in a window that lies behind others.
+  # Only when nobody is at the Mac.
+  if [ -n "${FRONT:-}" ]; then HOW="-n"; else HOW="-g -n"; fi
+  open $HOW "$APP" --args -ApplePersistenceIgnoreState YES -demo "$@" || { echo "not opened: $n"; return; }
+  sleep "${WAIT:-4}"
   PID=$(pgrep -n -f "$APP/Contents/MacOS/AMSGolfCompanion" || true)
   [ -n "$PID" ] || { echo "not started: $n"; return; }
   # A sheet is its own window: take the biggest id last, so the page and its sheet both get a picture.
@@ -39,5 +44,10 @@ shot 47-handicap -look:dark -sheet:handicap
 shot 48-editor -look:light -open:course -sheet:editor
 shot 49-rules -look:light -open:rules
 shot 50-rule -look:dark -open:rule
+# 0.3: the hole's picture, picked up, the big picture, Place the holes, a hole's note.
+shot 51-hole-picked -look:dark -open:hole -picked
+shot 52-bigmap -look:light -open:hole -sheet:bigmap
+shot 53-place -look:light -open:course -sheet:place
+shot 54-holenote -look:dark -open:hole -sheet:holenote
 kill $CAF 2>/dev/null || true
 ls "$OUT" | wc -l

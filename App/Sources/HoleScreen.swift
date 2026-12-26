@@ -34,6 +34,8 @@ struct HoleEntry: View {
     @Binding var strokes: Int
     @Binding var putts: Int
     @Binding var fairway: Fairway?
+    /// The ball was picked up: the hole counts the strokes that give no points, and no putts.
+    @Binding var pickedUp: Bool
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -43,6 +45,24 @@ struct HoleEntry: View {
                     HStack(spacing: 8) {
                         IconBadge(symbol: "figure.golf", colour: Theme.play, size: 30)
                         PartHeading(text: "Strokes", colour: Theme.play)
+                        Spacer(minLength: 4)
+                        // One tap when the hole is not played out. Full colour while it is chosen; minus, plus or
+                        // a second tap take it back.
+                        Button { pick(!pickedUp) } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "hand.raised.fill").font(.system(size: 15, weight: .bold))
+                                Text("Picked up").font(.subheadline.weight(.semibold)).lineLimit(1)
+                            }
+                            .foregroundStyle(pickedUp ? Color.white : Theme.ink(Theme.play, scheme))
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 32)
+                            .background(pickedUp ? Theme.play : Theme.wash(Theme.play, scheme), in: Capsule())
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("The hole was not played out: it counts the strokes that give no points")
+                        .accessibilityAddTraits(pickedUp ? .isSelected : [])
+                        .accessibilityIdentifier("hole-picked-up")
                     }
                     HStack(spacing: 0) {
                         StepButton(symbol: "minus", colour: Theme.play, label: "One stroke fewer", id: "hole-strokes-minus", enabled: strokes > StrokeCount.range.lowerBound) { set(strokes - 1) }
@@ -53,7 +73,9 @@ struct HoleEntry: View {
                                 .contentTransition(.numericText())
                                 .accessibilityLabel("\(count(strokes, "stroke"))")
                                 .accessibilityIdentifier("hole-strokes")
-                            Text(Verdict.name(strokes: strokes, par: hole.par)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                            Text(pickedUp ? "Picked up: counts as \(strokes)" : Verdict.name(strokes: strokes, par: hole.par))
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                                .lineLimit(1).minimumScaleFactor(0.8)
                                 .accessibilityIdentifier("hole-name")
                         }
                         if givesStrokes {
@@ -80,12 +102,13 @@ struct HoleEntry: View {
                     IconBadge(symbol: "smallcircle.filled.circle", colour: Theme.play, size: 34)
                     Text("Putts").font(.headline)
                     Spacer(minLength: 4)
-                    StepButton(symbol: "minus", colour: Theme.play, size: 50, label: "One putt fewer", id: "hole-putts-minus", enabled: putts > 0) { putts = max(0, putts - 1) }
-                    Text("\(putts)").font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit().frame(minWidth: 44)
+                    // A hole that was picked up has no putts to count: a dash, and the two buttons rest.
+                    StepButton(symbol: "minus", colour: Theme.play, size: 50, label: "One putt fewer", id: "hole-putts-minus", enabled: putts > 0 && !pickedUp) { putts = max(0, putts - 1) }
+                    Text(pickedUp ? "–" : "\(putts)").font(.system(size: 40, weight: .bold, design: .rounded)).monospacedDigit().frame(minWidth: 44)
                         .contentTransition(.numericText())
-                        .accessibilityLabel(count(putts, "putt"))
+                        .accessibilityLabel(pickedUp ? "No putts counted" : count(putts, "putt"))
                         .accessibilityIdentifier("hole-putts")
-                    StepButton(symbol: "plus", colour: Theme.play, size: 50, label: "One putt more", id: "hole-putts-plus", enabled: putts < strokes - 1) { putts = Putts.fitting(putts + 1, strokes: strokes) }
+                    StepButton(symbol: "plus", colour: Theme.play, size: 50, label: "One putt more", id: "hole-putts-plus", enabled: putts < strokes - 1 && !pickedUp) { putts = Putts.fitting(putts + 1, strokes: strokes) }
                 }
             }
             if Fairway.applies(par: hole.par) {
@@ -113,9 +136,17 @@ struct HoleEntry: View {
         }
     }
 
-    /// The strokes change; the putts never stay above strokes − 1.
+    /// The strokes change; the putts never stay above strokes − 1. Counting strokes means the hole is played out.
     private func set(_ new: Int) {
+        pickedUp = false
         strokes = StrokeCount.fitting(new)
+        putts = Putts.fitting(putts, strokes: strokes)
+    }
+    /// "Picked up": the strokes become the number that gives no points. Taken back, the number stays to be counted on.
+    private func pick(_ on: Bool) {
+        pickedUp = on
+        guard on else { return }
+        strokes = PickedUp.strokes(par: hole.par, received: hole.received)
         putts = Putts.fitting(putts, strokes: strokes)
     }
 }
@@ -124,6 +155,9 @@ struct HoleEntry: View {
 struct HoleHeader: View {
     let round: Round
     let hole: RoundHole
+    /// The player's own note for this hole of the course, and what a tap on it does (the hole screen: change it).
+    var note = ""
+    var onNote: (() -> Void)?
     @EnvironmentObject private var store: Store
     @Environment(\.colorScheme) private var scheme
 
@@ -150,6 +184,21 @@ struct HoleHeader: View {
                         .foregroundStyle(round.givesStrokes ? Theme.ink(Theme.play, scheme) : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("hole-received")
+                }
+                if !note.isEmpty {
+                    Button { onNote?() } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Image(systemName: "note.text").foregroundStyle(Theme.play).accessibilityHidden(true)
+                            Text(note).font(.subheadline).foregroundStyle(.primary).multilineTextAlignment(.leading).lineLimit(3)
+                            Spacer(minLength: 4)
+                            if onNote != nil { Text("Change").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.play, scheme)) }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(onNote == nil)
+                    .accessibilityLabel("Your note: \(note)")
+                    .accessibilityIdentifier("hole-note")
                 }
             }
         }
@@ -178,26 +227,37 @@ struct HoleScreen: View {
     @State private var strokes = 4
     @State private var putts = Putts.start
     @State private var fairway: Fairway?
+    @State private var pickedUp = false
     /// The numbers on the screen were changed by hand and are not saved yet: they differ from `shown`.
     @State private var touched = false
     /// What is saved for the hole on the screen (or its starting numbers when it is not played yet).
     @State private var shown = Shown(strokes: 4, putts: Putts.start, fairway: nil)
-    private struct Shown: Equatable { var strokes: Int; var putts: Int; var fairway: Fairway? }
+    private struct Shown: Equatable { var strokes: Int; var putts: Int; var fairway: Fairway?; var pickedUp = false }
+    /// The hole's picture over the whole screen, the note being written, the holes being placed on the map.
+    @State private var big: HolePicture?
+    @State private var writingNote = false
+    @State private var placing = false
+    @State private var pictured = false
 
     private var round: Round? { store.data.round(roundID) }
+    /// The course as it is now: where its holes lie on the map and the notes written for them.
+    private var course: Course? { round.flatMap { store.data.course($0.courseID) } }
 
     var body: some View {
         Group {
             if let round, let hole = round.hole(number) {
-                Page {
+                // `fills`: the hole's picture takes the room that is left above "Next hole".
+                Page(fills: true) {
                     if let problem = store.localProblem { NoticeCard(text: problem, alarm: true, id: "notice-local") }
                     if store.needsUpdate { NoticeCard(text: "A newer version of the app saved your data. Update this \(Device.word) first: nothing can be saved here.", alarm: true) }
-                    HoleHeader(round: round, hole: hole)
-                    HoleEntry(hole: hole, givesStrokes: round.givesStrokes, strokes: $strokes, putts: $putts, fairway: $fairway)
+                    let onCourse = course?.hole(hole.number)
+                    HoleHeader(round: round, hole: hole, note: onCourse?.note ?? "", onNote: { writingNote = true })
+                    HoleEntry(hole: hole, givesStrokes: round.givesStrokes, strokes: $strokes, putts: $putts, fairway: $fairway, pickedUp: $pickedUp)
                     if let line = round.runningLine {
                         Text(line).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .center)
                             .accessibilityIdentifier("hole-running")
                     }
+                    if let onCourse { aboutHole(onCourse, hole) }
                 }
                 .safeAreaInset(edge: .bottom) {
                     let last = round.holes.allSatisfy { $0.isPlayed || $0.number == number }
@@ -233,13 +293,75 @@ struct HoleScreen: View {
                     .accessibilityIdentifier("hole-card")
             }
         }
+        .bigPage(item: $big) { HoleMapBig(picture: $0) }
+        .sheet(isPresented: $writingNote) {
+            if let course, number > 0 { HoleNoteSheet(courseID: course.id, number: number) }
+        }
+        .bigPage(isPresented: $placing) {
+            if let course { PlaceHolesScreen(courseID: course.id, startAt: number) }
+        }
         // Back from the card: show what is saved or kept for this hole (it may have been changed there).
-        .onAppear { if number == 0 { begin() } else if let round { show(number, in: round) } }
+        .onAppear {
+            if number == 0 { begin() } else if let round { show(number, in: round) }
+            forPictures()
+        }
         .onChange(of: strokes) { _, _ in keep() }
         .onChange(of: putts) { _, _ in keep() }
         .onChange(of: fairway) { _, _ in keep() }
+        .onChange(of: pickedUp) { _, _ in keep() }
         // The hole was changed somewhere else (from the card, or on another device): show what is saved.
         .onChange(of: round?.hole(number)?.at) { _, _ in if let round { show(number, in: round) } }
+        // − or + on the Lock Screen card changed the numbers kept for this hole: show them.
+        .onChange(of: store.outsideChange) { _, _ in if let round, number > 0 { show(number, in: round) } }
+    }
+
+    /// Under the numbers: the hole's picture (a tap shows it bigger) — or, when the hole is not on the map yet, the
+    /// way to put it there — and the button for a note when the hole has none (a note shows in the header).
+    @ViewBuilder
+    private func aboutHole(_ onCourse: Hole, _ hole: RoundHole) -> some View {
+        if let line = HoleLine(onCourse) {
+            HoleMapCard(number: hole.number, line: line) { big = picture(hole, onCourse, line) }
+        } else {
+            Card {
+                HStack(spacing: 8) {
+                    Text("This hole is not on the map yet.").font(.subheadline).foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Button { placing = true } label: { Label("Place the holes", systemImage: "mappin.and.ellipse").padding(.horizontal, 10) }
+                        .buttonStyle(TintButtonStyle(colour: Theme.courses, height: 36))
+                        .fixedSize()
+                        .accessibilityIdentifier("hole-place")
+                }
+            }
+        }
+        if onCourse.note.isEmpty {
+            Button { writingNote = true } label: { Label("Add a note for this hole", systemImage: "note.text") }
+                .buttonStyle(TintButtonStyle(colour: Theme.play, height: 36))
+                .accessibilityIdentifier("hole-note-add")
+        }
+    }
+
+    private func picture(_ hole: RoundHole, _ onCourse: Hole, _ line: HoleLine) -> HolePicture {
+        var parts = ["Par \(hole.par)"]
+        if hole.index > 0 { parts.append("Index \(hole.index)") }
+        if let m = hole.metres { parts.append("\(m) m") }
+        return HolePicture(number: hole.number, facts: parts.joined(separator: " · "), line: line, note: onCourse.note, credit: course?.creditLine)
+    }
+
+    /// Pictures: `-picked` chooses "Picked up"; `-sheet bigmap|holenote|placeholes` opens that page on the hole.
+    private func forPictures() {
+        guard store.isTestRun, !pictured, number > 0, let hole = round?.hole(number) else { return }
+        pictured = true
+        if ProcessInfo.processInfo.arguments.contains("-picked") {
+            pickedUp = true
+            strokes = PickedUp.strokes(par: hole.par, received: hole.received)
+        }
+        switch PictureArgs.sheet {
+        case "holenote": writingNote = true
+        case "placeholes": placing = true
+        case "bigmap":
+            if let onCourse = course?.hole(number), let line = HoleLine(onCourse) { big = picture(hole, onCourse, line) }
+        default: break
+        }
     }
 
     /// Opens on the hole that was being typed when the app was closed, else on the first hole not played yet.
@@ -253,20 +375,20 @@ struct HoleScreen: View {
         guard let h = round.hole(n) else { return }
         // What is saved for the hole, or its starting numbers.
         let base: Shown
-        if let saved = h.strokes { base = Shown(strokes: saved, putts: h.putts ?? Putts.fitting(Putts.start, strokes: saved), fairway: h.knownFairway) }
+        if let saved = h.strokes { base = Shown(strokes: saved, putts: h.putts ?? Putts.fitting(Putts.start, strokes: saved), fairway: h.knownFairway, pickedUp: h.pickedUp) }
         else { let start = StrokeCount.fitting(h.par); base = Shown(strokes: start, putts: Putts.fitting(Putts.start, strokes: start), fairway: nil) }
-        var s = base.strokes, p = base.putts, f = base.fairway
+        var s = base.strokes, p = base.putts, f = base.fairway, up = base.pickedUp
         // Numbers typed here by hand and not saved yet come first. Otherwise what is saved counts — also when
         // another device saved this hole a moment ago: a screen that was only looked at never wins over it.
         if let d = store.draft, d.round == roundID, d.hole == n, d.touched {
-            s = StrokeCount.fitting(d.strokes); p = Putts.fitting(d.putts, strokes: s); f = d.fairway.flatMap(Fairway.init(rawValue:))
+            s = StrokeCount.fitting(d.strokes); p = Putts.fitting(d.putts, strokes: s); f = d.fairway.flatMap(Fairway.init(rawValue:)); up = d.pickedUp
         }
         shown = base
-        touched = Shown(strokes: s, putts: p, fairway: f) != base
-        number = n; strokes = s; putts = p; fairway = f
+        touched = Shown(strokes: s, putts: p, fairway: f, pickedUp: up) != base
+        number = n; strokes = s; putts = p; fairway = f; pickedUp = up
         // The hole on this screen is always the one kept on this device: the app opens on it again, and the
         // first screen and the card name it on "Go on".
-        store.keepDraft(Store.Draft(round: roundID, hole: n, strokes: s, putts: p, fairway: f?.rawValue, touched: touched))
+        store.keepDraft(Store.Draft(round: roundID, hole: n, strokes: s, putts: p, fairway: f?.rawValue, touched: touched, pickedUp: up))
     }
 
     /// The card shows what is saved. So a hole whose numbers were changed here is saved before the card opens;
@@ -274,8 +396,8 @@ struct HoleScreen: View {
     /// what was saved for it). When nothing can be saved (a newer version has the data; the screen says so), the
     /// card still opens and the typed numbers stay kept on this device.
     private func openCard() {
-        if touched, !store.needsUpdate, store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway) {
-            shown = Shown(strokes: strokes, putts: putts, fairway: fairway)
+        if touched, !store.needsUpdate, store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway, pickedUp: pickedUp) {
+            shown = Shown(strokes: strokes, putts: putts, fairway: fairway, pickedUp: pickedUp)
             touched = false
         }
         nav.open(.card(roundID))
@@ -285,8 +407,8 @@ struct HoleScreen: View {
     /// "Touched" = it differs from what is saved for the hole (or from its starting numbers).
     private func keep() {
         guard number > 0 else { return }
-        touched = Shown(strokes: strokes, putts: putts, fairway: fairway) != shown
-        store.keepDraft(Store.Draft(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway?.rawValue, touched: touched))
+        touched = Shown(strokes: strokes, putts: putts, fairway: fairway, pickedUp: pickedUp) != shown
+        store.keepDraft(Store.Draft(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway?.rawValue, touched: touched, pickedUp: pickedUp))
     }
 
     /// Saves this hole, then shows the next one not played yet — or finishes the round after the last.
@@ -295,7 +417,7 @@ struct HoleScreen: View {
         // A hole already saved and not changed here is not saved a second time: a new time stamp would let this
         // screen win over a correction another device made a moment ago.
         let alreadySaved = !touched && round?.hole(number)?.isPlayed == true
-        guard alreadySaved || store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway) else { return }
+        guard alreadySaved || store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway, pickedUp: pickedUp) else { return }
         touched = false
         guard let after = store.data.round(roundID), after.hole(number)?.isPlayed == true else { return }
         if let n = after.holes.first(where: { $0.number > number && !$0.isPlayed }) ?? after.holes.first(where: { !$0.isPlayed }) {
@@ -315,6 +437,7 @@ struct HoleEditSheet: View {
     @State private var strokes = 4
     @State private var putts = Putts.start
     @State private var fairway: Fairway?
+    @State private var pickedUp = false
     @State private var ready = false
 
     var body: some View {
@@ -323,7 +446,7 @@ struct HoleEditSheet: View {
                 if let round = store.data.round(roundID), let hole = round.hole(number) {
                     Page {
                         HoleHeader(round: round, hole: hole)
-                        HoleEntry(hole: hole, givesStrokes: round.givesStrokes, strokes: $strokes, putts: $putts, fairway: $fairway)
+                        HoleEntry(hole: hole, givesStrokes: round.givesStrokes, strokes: $strokes, putts: $putts, fairway: $fairway, pickedUp: $pickedUp)
                     }
                     .onAppear {
                         guard !ready else { return }
@@ -331,6 +454,7 @@ struct HoleEditSheet: View {
                         strokes = hole.strokes ?? StrokeCount.fitting(hole.par)
                         putts = hole.putts ?? Putts.fitting(Putts.start, strokes: strokes)
                         fairway = hole.knownFairway
+                        pickedUp = hole.pickedUp
                     }
                 } else {
                     Page { Card { Text("This hole is not here any more.").font(.subheadline).foregroundStyle(.secondary) } }
@@ -344,7 +468,7 @@ struct HoleEditSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway) { dismiss() }
+                        if store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway, pickedUp: pickedUp) { dismiss() }
                     }
                     .fontWeight(.semibold).accessibilityIdentifier("edit-save")
                 }

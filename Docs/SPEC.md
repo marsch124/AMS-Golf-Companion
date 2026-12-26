@@ -1,6 +1,6 @@
 # AMS Golf Companion — written specification
 
-Version 0.2 (3) · 26 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
+Version 0.3 (4) · 26 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
 The truth is the code; this document says in words what the code does. All examples are invented.
 
 ## 1. What the app is
@@ -18,11 +18,15 @@ Three screens carry the app:
 2. **The card** (blue) — every hole of the round in one list.
 3. **Your round** (violet) — the round against your handicap.
 
-Around them: the first screen, Start a round, Courses (orange), Rules help (brown, new in 0.2 — section 15),
+Around them: the first screen, Start a round, Courses (orange), Rules help (brown, 0.2 — section 15),
 Settings with your handicap (plum), How it works, What's new.
 
-Not in 0.2: reading rounds from Garmin; adding a course from the internet or from a photo of its scorecard; views
-over several rounds (putts over time, per course, the year).
+New in 0.3: the hole's picture and the distance to the green (section 16), Place the holes (17), "Picked up" and a
+note for each hole (18), a new course from a photo of its scorecard (19), the Lock Screen card (20); Rules help
+has 17 situations and a search (15).
+
+Not in 0.3: reading rounds from Garmin; adding a course from the internet; views over several rounds (putts over
+time, per course, the year); "Next hole" from the Lock Screen.
 
 ## 2. Colours and signs
 
@@ -50,7 +54,12 @@ with a ball, on calm green; opaque).
 the green plus in a circle (strokes you get on this hole), the three fairway marks (arrow up-left = left, tick = hit,
 arrow up-right = right), the six colours of the parts (brown = Rules help since 0.2), the compass (opens the
 official rule in the browser; 0.2), the tray with an arrow (a round brought in from notes), the grey cloud
-(a line about iCloud), the red triangle (alarm). The tick means "fairway hit" and nothing else: a chosen button is
+(a line about iCloud), the red triangle (alarm). Since 0.3 also: the raised hand (picked up), the white line (on a
+hole's picture: the way from tee to green), the arrow head with the blue dot (where you stand, and the metres to
+the middle of the green; crossed out = location is off), the lined note (your own note, for a hole or a round),
+the pin (a place: where a course is, placing its holes), the orange dot with a number (on "Place the holes": a
+hole that is already on the map), the page in a frame (reads a scorecard from a photo). The words on a hole's
+picture (Tee, Green, the distance, Bigger) are white on dark, whatever the look, because they lie on a photo. The tick means "fairway hit" and nothing else: a chosen button is
 shown by full colour, never by a tick.
 
 Layout: 8 points at the edges, 6 between cards; Apple's standard text sizes; every row starts with a 30–40 point
@@ -106,7 +115,11 @@ used and the playing handicap. Changing the course later never changes a round a
 - **Putts**: minus and plus; start at 2; never more than strokes − 1.
 - **Fairway**: Left · Hit · Right, three equal buttons, where the tee shot ended. Not asked on a par 3. A second tap
   on the chosen one takes it away again (nothing is counted for that hole).
+- **Picked up** (0.3, a small button at the top right of the Strokes card; section 18).
+- Your **note** for the hole, in the header, when it has one (0.3; section 18).
 - The running line of the round so far.
+- **The hole's picture** (0.3; section 16) in the room that is left above "Next hole" — or the line "This hole is
+  not on the map yet." with **Place the holes** — and, when the hole has no note, **Add a note for this hole**.
 - The main button **Next hole** saves the hole and shows the next hole not played yet. On the last hole it reads
   **Finish round**: it saves the hole, finishes the round and shows Your round.
 - **Rules** (top right, the word, brown; 0.2) opens Rules help (section 15). Nothing is saved by looking: the
@@ -132,14 +145,17 @@ the background, also later when there was no internet on the course.
 - Header: course, day, tee, holes, "You get N strokes on this round" ("You get 0 strokes…" when the handicap
   works out at zero: points are still counted) or "No strokes on this round, so no points".
 - "Tap a hole to change it."
-- A table: Hole · Par · Strokes · Points · Putts. Holes not played show "–". On 18 holes an **Out** row after hole 9
+- A table: Hole · Par · Strokes · Points · Putts. Holes not played show "–". A hole that was picked up says
+  **picked up** under its number, shows the strokes it counts as, 0 points, and "–" for putts (0.3). On 18 holes an **Out** row after hole 9
   and an **In** row after hole 18; always a **Total** row. While some holes of a row are still open, the row shows
   the par of the holes played so far beside the strokes of those holes (like beside like) and says **so far** under
   its name (on a round finished early: "7 holes"); with every hole played — or none — the full par.
 - A tap on a hole opens "Change hole N": the same strokes, putts and fairway as on the hole screen, with **Cancel**
   and **Save**. This works for finished rounds too.
 - For the round in progress: **Go on with hole N** (N is the hole the hole screen is on), **Finish the round now**
-  (after the first hole; asks first; holes not played can still be typed later from the card) and **Remove this
+  (after the first hole; asks first; holes not played can still be typed later from the card; since 0.3 it first
+  saves numbers typed for the hole in play that are not saved yet — they can come from the Lock Screen card — and
+  its question names that hole: "Hole 2 is saved first, with 5 strokes.") and **Remove this
   round** (asks first) — so a round started by mistake, with the wrong course or tee, can be taken away again.
 
 ## 7. Your round
@@ -209,7 +225,11 @@ shows the tees (course rating, slope, metres) and every hole (par, index, metres
 **Add a course** / **Change this course** opens the editor with Cancel and Save: name, place, 9 or 18 holes; tees
 (name typed or picked from White, Yellow, Blue, Red, Orange; course rating; slope); every hole with par (3–6,
 picked), index (picked) and metres for the tee chosen. A course can be saved half done and finished later. Save
-first leaves the field that is being typed in, so the last number typed is saved too.
+first leaves the field that is being typed in, so the last number typed is saved too. The editor keeps what it
+does not show — where the holes lie on the map and the notes for them.
+**Read the card from a photo** in the editor fills par, index and metres (0.3; section 19).
+The course page has a block **On the map** ("On the map: 5 of 18 holes" / "No hole is on the map yet", and whose
+places they are when they came from a file) and the button **Place the holes on the map** (0.3; section 17).
 **Remove this course** asks first; rounds played there stay, with their own card.
 
 Lengths are metres.
@@ -223,7 +243,28 @@ that is not of this kind is renamed `Could not be brought in <moment>.json`; a f
 where it is and the first screen says so. The format is described at the top of `Core/Sources/GolfCore/BringIn.swift`.
 Rounds brought in have their totals only.
 
+**Hole places in a file (0.3, file format 2).** A "Bring in" file may carry `layouts`: for a course (by its id, else
+by its name, capitals and accents ignored) the tee, the green and the bends of its holes, with a credit. They are
+laid onto a course that is already in the app or comes in the same file: a hole with neither tee nor green on the
+map gets its place; a hole that has one — placed by hand — is never changed, so twice is once here too. The course
+is stamped with the moment of bringing in, and its credit is kept ("OpenStreetMap contributors") and shown under
+the big picture and on the course page. The first screen says, for example, "The places of tee and green came in
+for 18 holes at Birch Hill." — and names places that fit no course, and a course whose holes are not typed yet.
+The holes of a file are read one by one: a hole without a tee or a green is left out, the others come in. Holes
+that are all placed already: nothing is said. A file with places waits until this device has read the shared
+file (so the courses are really here, in their newest form) or, at that very look, iCloud has listed its folder
+and no shared file is in it (a first start ever); until then it stays "Bring in.json". A device still
+on 0.2 leaves a file that says `"format": 2` and carries `"courses"` (may be empty) where it is and says it was
+made for a newer version — every file with places is written so.
+
 ## 11. Where the data lives, and how it is kept safe
+
+**Format 2 since 0.3** (0.1 and 0.2 wrote format 1): a hole of a course may hold `tee`, `green`, `bends` (places as
+latitude and longitude) and `note`; a course `layoutCredit`; a hole of a round `pickedUp`. A hole without any of
+them is written exactly as before. A device still on 0.2 that meets a format-2 file says "A newer version of the
+app saved your data", shows it and writes nothing until it is updated. 0.3 reads format 1 as it is.
+A course is one record: when two devices change the same course at the same time (one places holes, the other
+writes a hole note), the later change wins whole.
 
 One file, `golf.json`, in the Documents folder of the app's iCloud container, shared by all devices and merged
 record by record (the newest change of each course, round and handicap value wins; of a round, the newest save of
@@ -263,7 +304,8 @@ this device (red).
 
 Your handicap; every value typed; iCloud (state, last read, **Sync now**); Safety copies; How it works (each part
 in a few one-sentence lines, then Signs in this app — pictures follow in a later version); What's new (every
-version, newest first); the version ("AMS Golf Companion 0.2 (3)"; 0.1 was build 2, build 1 was never sent out).
+version, newest first); the version ("AMS Golf Companion 0.3 (4)"; 0.2 was build 3, 0.1 build 2, build 1 was
+never sent out). On iPhone and iPad also the switch **Lock Screen card** (0.3; section 20).
 
 ## 13. Known limits
 
@@ -278,21 +320,42 @@ version, newest first); the version ("AMS Golf Companion 0.2 (3)"; 0.1 was build
   A round that was finished after the copy was made stays finished (finished never turns back), with the holes of
   the copy.
 - Running as the iPhone edition on a Mac is possible but not meant; the first screen says so.
-- Rules help is in English only, covers stroke play and Stableford (not match play), and names twelve situations,
+- Rules help is in English only, covers stroke play and Stableford (not match play), and names 17 situations,
   not every rule. Each line is the common case in one sentence, not every exception. The lines are not updated
   by themselves when the official rules change.
-- No "picked up" on a hole: a hole given up is typed with the strokes at which the star shows 0 points.
+- The hole's picture needs internet the first time a hole is shown (Apple keeps pictures it has loaded for a
+  while); without it the line and the words Tee and Green stand on an empty ground. The distance to the green
+  needs no internet. The picture is Apple's and as old as Apple's: a rebuilt hole may look different.
+- The distance is to the middle of the green as it was placed, as the crow flies — not to the flag, and not round
+  a bend. It is as good as the iPhone's position (a few metres in the open).
+- A scorecard is read as well as the photo allows: folded, glossy or handwritten cards read worse than a flat
+  printed one. Course rating and slope are not on a scorecard and are typed.
+- Place the holes keeps the taps only with Save: if the app is closed before, they are tapped again.
+- Numbers typed for a hole on this device and not saved yet are saved by Next hole, Card and Finish with the time
+  of that saving: they win over the same hole saved on another device in between (one round is not meant to be
+  scored on two devices at once).
+- The Lock Screen card changes the strokes only; putts, fairway, "Picked up" and "Next hole" are in the app.
 
 ## 14. For tests and pictures
 
 Launch arguments: `-demo` (invented data in a temporary folder, never iCloud), `-uiTesting` (empty), `-empty`,
 `-noRound`, `-noHandicap`, `-oldHandicap`, `-broughtIn`, `-look dark|light`, `-open hole|card|round|round18|old|
-courses|course|settings|guide|whatsnew|copies|rules|rule` (`rule` opens "Water and penalty areas"; `-rule <id>` another one), `-sheet start|handicap|editor|note|edit`, `-testHome <name>`. A value can also be joined with a colon
+courses|course|settings|guide|whatsnew|copies|rules|rule` (`rule` opens "Water and penalty areas"; `-rule <id>` another one), `-sheet start|handicap|editor|note|edit`, `-testHome <name>`. Since 0.3: `-here 0.55` (stands the
+player that far along the way from tee to green: the distance line and the blue dot without a real position),
+`-picked` (the hole screen opens with "Picked up" chosen), `-noPlaces` (the invented courses have no hole on the map), `-sheet bigmap|holenote|placeholes` on the hole screen,
+`-sheet place` on a course page, `-readCard sample` (the course editor opens with an invented reading of a card),
+`-lockCard` (a test or picture run may start a Lock Screen card; without it such a run starts and ends none),
+`-offline` (the pictures carry the "No internet" word). A value can also be joined with a colon
 (`-open:hole`, `-look:dark`): on the Mac it must be, because a bare word after an argument is taken for a file to
 open and the app then shows no window. Mac pictures: `Tools/mac-pictures.sh <built .app> <out-folder>` (a copy
 built under its own name, without the sandbox; the pages open by themselves behind the other windows).
+**A test copy never opens the shared iCloud folder** (0.3): a copy of the app built under another name than
+`com.schabbauer.AMSGolfCompanion` — the start check, the Mac pictures — keeps everything in its own folder on the
+Mac, as with iCloud off. (A start check of 0.3 had turned the real shared file into format 2 before 0.3 was out,
+which shuts every 0.2 device out; the file was put back.)
 Rule tests: `swift test --package-path Core`. A real "Bring in" file is checked with
-`BRING_IN_FILE=<path> swift test --package-path Core --filter BringInTests`.
+`BRING_IN_FILE=<path> swift test --package-path Core --filter BringInTests`. With `GOLF_FILE=<a copy of golf.json>`
+beside it, hole places in the file are laid onto that data and every hole must find its hole (0.3).
 
 ## 15. Rules help (new in 0.2)
 
@@ -303,7 +366,10 @@ Nothing is typed or saved on these two pages.
 screen (section 5). Both open the same list.
 
 **The list:** one line of introduction ("What to do, in plain words. Penalty strokes are added to your strokes on
-the hole."), then twelve rows — each with its own mark in a brown square, its name, and under it what it costs:
+the hole."), then 17 rows (twelve in 0.2, five more in 0.3) — each with its own mark in a brown square, its name, and
+under it what it costs. **Search (0.3):** a search field ("Search the situations"; under the title on iPhone and
+iPad, in the toolbar on the Mac) leaves only the rows that hold every word typed — in the name, the cost or a
+line, capitals and accents ignored; with none it says "Nothing found for “…”.".
 
 | Situation | What it costs | Official rule |
 |---|---|---|
@@ -319,6 +385,11 @@ the hole."), then twelve rows — each with its own mark in a brown square, its 
 | On the green | Mark, lift, clean | 13.1 |
 | Wrong ball | 2 penalty strokes | 6.3 |
 | How to drop | From knee height | 14.3 |
+| Ball hits the flag, a person or a bag (0.3) | No penalty | 11.1 |
+| On a wrong green (0.3) | Free drop, and you must take it | 13.1 |
+| Club hits the ball twice (0.3) | Counts as one stroke | 10.1 |
+| On the tee (0.3) | Ball falls off the tee: no penalty | 6.2 |
+| Whose turn is it (0.3) | No penalty in stroke play | 6.4 |
 
 Under the rows: the button **The official Rules of Golf** (opens randa.org in the browser) and the small print
 "A reminder, not the rule book. The club's local rules and the official Rules of Golf decide."
@@ -357,15 +428,189 @@ What the lines say that is not obvious:
   before the card is handed in) = no points for the hole (Stableford), disqualified in stroke play.
 - Drop: knee height, inside the relief area; twice out = placed where it touched the ground the second time;
   club-length = the longest club except the putter.
+- Ball hits something (0.3): by accident no penalty for anyone and the ball is played where it lies; a putt from
+  the green that hits a person (not the player, not whoever tends the flag) or their things on the green is
+  played again; stopping or turning a moving ball on purpose: 2 penalty strokes.
+- Wrong green (0.3): the ball on it, or the green in the way of stance or swing — relief must be taken: nearest
+  place off it, not nearer the hole, one club-length, free; playing from it: 2 penalty strokes.
+- Twice (0.3): an accidental double hit is one stroke without penalty; pushing, scraping, scooping: 2.
+- On the tee (0.3): between the markers and up to two club-lengths behind; a ball that falls off before a stroke
+  is teed again free; an air shot counts and the ball may be teed again; from outside the teeing area: 2 penalty
+  strokes and again from inside (stroke play).
+- Whose turn (0.3): the draw or agreement on the first tee, then the lowest score of the last hole, then the ball
+  farthest from the hole; out of turn costs nothing in stroke play (ready golf); in match play the opponent may
+  have the stroke played again.
+The five lines of 0.3 were read against The R&A's pages for Rules 6, 10, 11 and 13 on 26 Dec 2026.
 
 **Marks:** each situation has one SF Symbol used nowhere else in the app (a rule test checks this): binoculars,
 dashed circle, drop, tree, cone, arrow down to a line, wind, leaf, beach umbrella, bubbles (clean the ball on the
 green), two arrows,
-hand pointing down. The compass on the two buttons means "opens the official rule in your browser".
+hand pointing down; in 0.3 a burst, a no-entry sign, a 2 in a circle, two dots side by side (the tee-markers),
+two people. The compass on the two buttons means "opens the official rule in your browser".
 
 **Without internet** the lists and lines work (they are part of the app); only the two buttons need internet.
 
-**Tests:** `RulesHelpTests` (twelve situations, 3–4 one-sentence lines of at most 130 letters, the link of every
+**Tests:** `RulesHelpTests` (17 situations, the search, 3–4 one-sentence lines of at most 130 letters, the link of every
 rule, marks not used elsewhere, How it works and Signs name it); the screen test
 `testRulesHelpOpensAndTheHoleKeepsItsNumbers` (opens from the hole and from the first screen; back on the hole the
-typed strokes are still there and the round's running line is unchanged, so the hole was not saved).
+typed strokes are still there and the round's running line is unchanged, so the hole was not saved);
+`testRulesHelpSearchFindsASituation` (0.3).
+
+## 16. The hole's picture and the distance to the green (new in 0.3)
+
+**The card on the hole screen.** For a hole whose tee and green are on the map, the room between the round's line
+and "Next hole" holds Apple's satellite picture of the hole: the tee on the left, the green on the right, a white
+line from the tee over the bends to the green, the words **Tee** and **Green** at its ends. The card is as high
+as the room that is left (at least 130, at most 280 points; on a small phone the page scrolls). The camera stands
+so that the hole fills 78 % of the picture's width and the picture shows at least 90 m across the hole. The picture
+cannot be moved; a tap anywhere on it (the word **Bigger** says so) opens the big picture.
+
+**The big picture** (over the whole screen on iPhone and iPad, a sheet on the Mac): "Par 4 · Index 4 · 361 m"
+above it; the hole with the tee at the bottom and the green at the top; it can be moved, pinched and turned;
+**Whole hole** puts it back; the hole's note; "Move and pinch the picture to look closer." and, when the places
+came from a file, "Tee and green: © OpenStreetMap contributors."; **Done** (Escape on the Mac).
+
+**Distance to the green (iPhone and iPad only).** The picture carries **Show my distance** until it is tapped
+once. The iPhone then asks whether the app may know where it is ("To show how many metres are left to the green,
+the app reads where you stand while the hole screen is open. Nothing is kept or sent."). Allowed: a blue dot where
+the player stands, and the line "148 m to the middle of the green" — the straight distance to the middle of the
+green as placed; "About 150 m …" (the nearest ten) when the position may be more than 15 m off; "You are not at
+this hole" beyond 1 500 m; "Finding where you stand…" before the first position and while the position may be
+more than 100 m off. Refused: "Location is off: allow it in Settings"; allowed only roughly: "Switch on
+Precise Location in Settings" (a tap on either opens the iPhone's Settings for the app). The iPhone's question
+left without an answer: **Show my distance** is offered again when the app is back on the screen. Allowed once only: the
+iPhone takes that back when the app leaves the screen, and the picture carries **Show my distance** again.
+The position is read only while a hole's picture is on the screen; a position older than 30 seconds is not used;
+when the app leaves the screen (locked, in the pocket) the position goes and is read afresh on the way back; and
+nothing is kept or sent.
+**Without internet** the picture carries "No internet" at its bottom right (also the big picture; Place the holes says
+"No internet: the picture may stay empty." above its map; Apple's mark and "Legal" at the bottom left stay free): a picture Apple has not loaded before cannot load; the line, Tee, Green and the metres work. **Hide my distance**
+on the big picture switches it off again; the choice is kept on the device. The Mac shows the picture without a
+distance.
+
+Rules: `Geo` (metres, direction), `HoleLine` (the line with its bends in playing order, the camera), `GreenDistance`
+(the line of words) in `Core/Sources/GolfCore/Geo.swift`; tests `HolePlacesTests`. Screens: `HoleMap.swift`,
+`Whereabouts.swift`. Screen test: `testTheHoleScreenHasItsPictureNoteAndPickedUp`.
+
+## 17. Place the holes (new in 0.3)
+
+**Place the holes on the map** on a course page — or **Place the holes** on the hole screen of a hole that is not
+on the map — opens a page (orange; whole screen on iPhone and iPad) with Apple's satellite picture, north at the
+top, **Cancel** and **Save**.
+
+- At the top a field with the course's name and place and **Find**: it asks Apple's map for that name (as the Maps
+  app would) and moves the picture there; "Looking for the place…"; not found, or no internet: one line says so and
+  that the picture can be moved there by hand. It is asked by itself once when no hole of the course is placed yet.
+- The line under it always says what the next tap does: "Hole 3: tap the middle of the tee" → "Hole 3: now tap the
+  middle of the green" → "Hole 3 is on the map. Tap where it bends, or go on to hole 4." — and "On the map: 2 of 18
+  holes".
+- A tap on the picture sets the tee, then the green, then a bend with each further tap. Bends are put in playing
+  order whatever order they were tapped in. Two quick taps are the map's own "look closer" and place nothing (a tap
+  counts after a third of a second).
+- Holes already placed show as a thin white line with an orange dot carrying the hole's number at the tee.
+- Bottom row, three equal buttons: **‹ Hole 2** · **Undo** (takes this hole's last tap back: a bend, then the
+  green, then the tee) · **Hole 4 ›** (full colour).
+- Save keeps only the places of the holes changed on this page (anything else changed meanwhile on another
+  device stays, also the place of a hole not touched here). Cancel keeps nothing — and asks first when a place
+  was changed: "Leave without saving? The places you tapped on this page are not kept." with **Leave without
+  saving** and **Go on placing**. When no place is left on a course, its credit goes.
+
+Screen test: `testPlacingTheHolesOfACourse`.
+
+## 18. Picked up, and a note for each hole (new in 0.3)
+
+**Picked up.** A small button at the top right of the Strokes card (raised hand). One tap: the strokes become the
+number that gives no points — par + 2 + the strokes received on the hole, never more than 15 (the handicap rules'
+"net double bogey") — the line under the number reads "Picked up: counts as 7", the star shows 0, and the putts
+show "–" with their buttons resting: no putts are kept for a hole that was picked up. The button is full green
+while chosen. Minus or plus mean the hole is played out after all and take the mark away; a second tap takes it
+away and leaves the number. The number is worked out afresh whenever the round's strokes are given afresh (a
+handicap or a rating typed after the hole, or on another device) — a picked-up hole never earns a point. "Putts
+a hole" on Your round divides by the holes that have putts. It is kept with the hole like the strokes (also in the numbers kept on the device
+before "Next hole"), travels between devices with the hole, and shows on the card and on "Change hole N".
+On a round without strokes it counts as par + 2.
+
+**A note for each hole.** Kept with the course (not with the round), so it shows every time that hole is played:
+in the hole screen's header, with the note mark and the word **Change**. A hole without a note has the button **Add
+a note for this hole** under its picture. Both open "Note for hole N": a box where Enter makes a new line,
+**Cancel** and **Save**; an empty box removes the note. The note also shows under the big picture.
+
+## 19. A new course from a photo of its scorecard (new in 0.3)
+
+In the course editor (new course and Change this course), under the name: **Read the card from a photo**. It
+offers **Take a photo** (iPhone and iPad: the document camera, which straightens the page), **Choose a photo**, on
+the Mac also **Choose a file**. The photo is read on the device by Apple's text recognition and is not kept.
+"Reading the card…", then one notice: "Read from the photo: par for 18 holes, index for 18, metres for 16. Check
+every number before you save." — with, when true: "This replaced what was typed.", "The course is set to 9 holes,
+like the card." (new course only), the tee whose row of metres must be chosen ("Metres row for Yellow": each row by
+its printed name and first three numbers — never picked silently), a sum on the card that does not agree with the
+numbers read. Nothing read: "Nothing could be read from this photo. Take it straight from above, in good light, and
+try again." Only the fields that were read are filled; nothing is saved before **Save**.
+
+A photo taken sideways or upside down is turned: the first of the four ways that reads the whole card is used,
+else the way that read the most numbers.
+
+It reads cards with the holes across or down, in English and Swedish (Hål, Par, Index/Hcp, Gul = Yellow …), skips
+the Out / In / Total columns and uses them only to check. It is strict: a par is 3–6, an index 1–18 without
+repeats, metres 50–700; a number that does not fit is left empty, never guessed (an S is not made a 5).
+Rules: `CardReader` in GolfCore, tests `CardReaderTests` (invented cards, as Apple's recognition really returns
+them: 1 484 of 1 512 numbers right on clean drawn cards, none wrong, 28 left empty). Screen test:
+`testReadingACardFillsTheEditor`.
+
+## 20. The Lock Screen card (new in 0.3; iPhone and iPad)
+
+While a round is being played, the Lock Screen shows a card (a Live Activity; green): the hole's number in a green
+square, "Par 4 · hole 5 of 9" and the course, the strokes typed so far for that hole with the golfer's word
+("Bogey", "Picked up"), the gold star with the points when the round has strokes, and a round **−** and **+**.
+On an iPhone with a Dynamic Island the hole (flag and number) and the strokes show there too; held, it opens to
+the same content with − and +.
+
+- **The one rule** (`LockCard.target`): a card shows when the switch is on AND numbers are kept on this device
+  for a hole (the hole screen keeps them at every change) AND their round is being played AND it is a round of
+  today (a round left unfinished brings no card back on a later day). Otherwise there is no card. There is never
+  more than one.
+- **The numbers in play** (`Store.inPlay` for the card and its − and +; the hole screen follows the same rule in
+  its own `show`): numbers typed by hand and not saved yet; else what is saved for the hole (another device may
+  have saved it since); else the hole's starting numbers. "Typed and not saved yet" is what differs from what is
+  saved for the hole, or from its starting numbers — also after − and + on the card (plus, then minus, leaves
+  nothing typed).
+- **− and +** change the strokes exactly as on the hole screen (1–15; putts are pulled down when they would be more
+  than strokes − 1; a hole that was picked up is played on). A tap changes only the numbers kept on this device
+  for the hole: it never saves a hole and never finishes a round — the hole is saved by **Next hole** in the app,
+  as always (and by **Finish the round now** on the card screen, which saves numbers typed and not saved yet
+  before it finishes, so strokes counted on the Lock Screen are never thrown away). iOS runs the two buttons
+  inside the app and starts the app in the background for a tap when it is not running; several quick taps are
+  taken one after another and the card ends on the last number. An app started that way looks at the shared file
+  as at every start, by the usual rules of merging and saving.
+- − and + need no unlocking: whoever holds the phone can change the count of the hole in play (nothing else).
+- Minus first on a hole whose putts then no longer fit (a par 3 at its start: 3 strokes, 2 putts) pulls the putts
+  down to 1, and plus does not bring them back: that hole then counts as typed, with one putt fewer — look at the
+  putts in the app.
+- With the app open on that hole, the hole screen follows the card and the card follows the hole screen.
+- A tap on the card opens the app on the hole screen of the round — unless a page with Save is open.
+- "Next hole" moves the card to the next hole; finishing or removing the round takes it away at once. When the
+  round is finished on another device, this device's card goes when its app next reads the shared file — when it
+  is opened, or a moment after the next tap on − or + (it looks then, at most every 20 seconds).
+- iOS starts a card only for an app that is on the screen: the card appears when the hole screen is opened, and a
+  card that was swiped away comes back when the app is next in front during the round. iOS itself ends a card
+  after some hours; it comes back the same way.
+- **Settings → Lock Screen card**: a switch, on at first, kept on the device; off takes the card away at once.
+  When Live Activities are switched off for the app in the iPhone's own Settings, the row says so instead.
+- What anyone can read on the locked phone: the course's name, the hole, par, strokes and points of the hole in
+  play. Nothing else, and nothing is sent anywhere. iOS itself may show the same card on a paired Apple Watch,
+  in CarPlay and, with iPhone Mirroring, on the Mac.
+- The Mac has no card and nothing of it: the card's own little program (`GolfCard`, in the app for iPhone and
+  iPad only) only draws; what it shares with the app is in `Shared/`.
+
+**This device's own copy and the locked iPhone.** Up to 0.2 the device's own copy could be opened only while the
+iPhone is unlocked. A tap on the card can start the app while it is locked, so since 0.3 the copy can be opened
+from the first unlock after a restart on (like the shared file); 0.3 marks an older copy so at its first start.
+A copy that is there but cannot be opened at such a start is never taken for "no copy": nothing is written over
+it and the card is left alone until the copy could be read and taken in.
+
+Rules: `LockCardFace` in GolfCore (what the card shows, the stepping), test `LockCardTests`. Screen tests:
+`testLockScreenCardSwitchIsInSettings`; `testLockScreenCardOnARealStart` drives the simulator's Lock Screen (run by
+hand with `TEST_RUNNER_LOCK_CARD=1`, fresh install): the card shows what was typed, + counts, − counts with the
+app stopped, the app then shows the same number, "Next hole" moves the card on, + with the card screen in front
+is saved by "Finish the round now", and the finished round takes the card away.
+

@@ -26,6 +26,12 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.sports</string>
+	<key>NSCameraUsageDescription</key>
+	<string>To read a scorecard, the app takes a photo of it. The photo stays on this device.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>To show how many metres are left to the green, the app reads where you stand while the hole screen is open. Nothing is kept or sent.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSUbiquitousContainers</key>
 	<dict>
 		<key>iCloud.com.schabbauer.AMSGolfCompanion</key>

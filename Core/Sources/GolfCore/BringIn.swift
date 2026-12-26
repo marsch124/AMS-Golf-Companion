@@ -15,10 +15,16 @@ import Foundation
 //                   "handicapIndex", "note" }],
 //   "handicaps": [{ "id", "date": "2026-05-01", "index": 20.4 }] }
 // Rounds come with their totals only (no hole scores).
+//
+// Format 2 (since 0.3) may also carry where the holes of a course lie on the map:
+//   "layouts": [{ "course": "<course id>", "courseName": "<or its name>", "credit": "OpenStreetMap contributors",
+//                 "holes": [{ "number": 1, "tee": [lat, lon], "green": [lat, lon], "bends": [[lat, lon]] }] }]
+// A layout is laid onto a course that is already there (or comes in the same file): each hole that is not on the
+// map yet gets its tee and green; a hole placed by hand is never changed. So twice is once here too.
 
 public enum BringIn {
     public static let fileName = "Bring in.json"
-    public static let format = 1
+    public static let format = 2
     /// Records from a file without "madeAt" count as very old: they never replace anything.
     static let longAgo = Date(timeIntervalSince1970: 946_684_800)
 
@@ -28,8 +34,12 @@ public enum BringIn {
         public var courses: Int
         public var rounds: Int
         public var handicaps: Int
+        /// Where holes lie on the map, to be laid onto courses (`BringIn.place`).
+        public var layouts: [Layout] = []
         /// What could not be taken, one plain line each.
         public var skipped: [String]
+        /// True when the file holds courses, rounds or handicap values (and not only places on the map).
+        public var hasRecords: Bool { courses + rounds + handicaps > 0 }
         /// "3 courses, 7 rounds and 1 handicap value came in from your notes."
         public var line: String {
             func n(_ count: Int, _ one: String, _ many: String) -> String? { count == 0 ? nil : "\(count) \(count == 1 ? one : many)" }
@@ -43,6 +53,69 @@ public enum BringIn {
             let tail = skipped.isEmpty ? "" : " \(skipped.count) \(skipped.count == 1 ? "entry" : "entries") could not be read."
             return what + " came in from your notes." + tail
         }
+    }
+
+    /// Where the holes of one course lie on the map, as a file gives it.
+    public struct Layout: Equatable, Sendable {
+        public var courseID: String
+        public var courseName: String
+        public var credit: String
+        public var holes: [Place]
+        public struct Place: Equatable, Sendable {
+            public var number: Int
+            public var tee: Spot
+            public var green: Spot
+            public var bends: [Spot]
+        }
+    }
+
+    /// What laying the places onto the courses did.
+    public struct Placed: Equatable, Sendable {
+        public var data: GolfData
+        /// How many holes got their place, and at which courses.
+        public var holes: Int
+        public var courses: [String]
+        /// Layouts whose course is not in the app, by the name the file gives.
+        public var unmatched: [String]
+        /// Courses that are in the app but have none of the file's holes typed yet, so nothing could be placed.
+        public var noHoles: [String] = []
+        /// True when something has to be said although nothing changed.
+        public var leftOut: Bool { !unmatched.isEmpty || !noHoles.isEmpty }
+        /// "The places of tee and green came in for 18 holes at Birch Hill." — nil when the file had none.
+        public var line: String? {
+            var parts: [String] = []
+            if holes > 0 { parts.append("The places of tee and green came in for \(holes) \(holes == 1 ? "hole" : "holes") at \(courses.joined(separator: " and ")).") }
+            if !unmatched.isEmpty { parts.append("Places for \(unmatched.joined(separator: " and ")) fit no course here and were left out.") }
+            if !noHoles.isEmpty { parts.append("Places for \(noHoles.joined(separator: " and ")) were left out: its holes are not typed yet.") }
+            return parts.isEmpty ? nil : parts.joined(separator: " ")
+        }
+    }
+
+    /// Lays the places onto the courses they belong to (by id, else by name). Only a hole with neither tee nor
+    /// green on the map gets one — what was placed by hand stays. A course that got a place is stamped `now`.
+    public static func place(_ layouts: [Layout], in data: GolfData, now: Date = .stamp) -> Placed {
+        var out = data, holes = 0, names: [String] = [], unmatched: [String] = [], noHoles: [String] = []
+        func plain(_ t: String) -> String { t.trimmingCharacters(in: .whitespaces).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+        for layout in layouts {
+            let found = out.courses.firstIndex { !$0.isRemoved && $0.id == layout.courseID && !layout.courseID.isEmpty }
+                ?? out.courses.firstIndex { !$0.isRemoved && !layout.courseName.isEmpty && plain($0.name) == plain(layout.courseName) }
+            guard let i = found else { unmatched.append(layout.courseName.isEmpty ? layout.courseID : layout.courseName); continue }
+            var got = 0, known = 0
+            for p in layout.holes {
+                guard let h = out.courses[i].holes.firstIndex(where: { $0.number == p.number }) else { continue }
+                known += 1
+                guard out.courses[i].holes[h].tee == nil, out.courses[i].holes[h].green == nil else { continue }
+                out.courses[i].holes[h].tee = p.tee; out.courses[i].holes[h].green = p.green; out.courses[i].holes[h].bends = p.bends
+                got += 1
+            }
+            // None of the file's holes is typed at this course: said, not silent. (All placed already: nothing to say.)
+            if known == 0 { noHoles.append(out.courses[i].name) }
+            guard got > 0 else { continue }
+            if out.courses[i].layoutCredit.isEmpty { out.courses[i].layoutCredit = layout.credit }
+            out.courses[i].meta.touch(now)
+            holes += got; names.append(out.courses[i].name)
+        }
+        return Placed(data: out, holes: holes, courses: names, unmatched: unmatched, noHoles: noHoles)
     }
 
     public enum Problem: Error, Equatable {
@@ -61,6 +134,20 @@ public enum BringIn {
         var courses: [JSONValue]?
         var rounds: [JSONValue]?
         var handicaps: [JSONValue]?
+        var layouts: [JSONValue]?
+    }
+    private struct FileLayout: Decodable {
+        var course: String?
+        var courseName: String?
+        var credit: String?
+        /// Read one by one: a hole that cannot be read is left out, the others still come in.
+        var holes: [JSONValue]
+    }
+    private struct FilePlace: Decodable {
+        var number: Int
+        var tee: [Double]
+        var green: [Double]
+        var bends: [[Double]]?
     }
     private struct FileTee: Decodable {
         var id: String?
@@ -109,7 +196,7 @@ public enum BringIn {
 
     /// Reads a "Bring in" file. Entries that cannot be read are skipped and named; the rest still comes in.
     public static func read(_ bytes: Data) throws -> Outcome {
-        guard let file = try? JSONDecoder.app.decode(File.self, from: bytes), file.courses != nil || file.rounds != nil || file.handicaps != nil else {
+        guard let file = try? JSONDecoder.app.decode(File.self, from: bytes), file.courses != nil || file.rounds != nil || file.handicaps != nil || file.layouts != nil else {
             throw Problem.notReadable
         }
         if let f = file.format, f > format { throw Problem.newer(f) }
@@ -169,7 +256,25 @@ public enum BringIn {
             }
             handicaps.append(HandicapEntry(id: h.id?.isEmpty == false ? h.id! : "hcp-" + h.date, day: h.date, index: h.index, now: when))
         }
+        var layouts: [Layout] = []
+        func spot(_ pair: [Double]) -> Spot? {
+            guard pair.count == 2 else { return nil }
+            let s = Spot(lat: pair[0], lon: pair[1])
+            return s.isValid ? s : nil
+        }
+        for (i, raw) in (file.layouts ?? []).enumerated() {
+            guard let l = raw.decoded(FileLayout.self), !(l.course ?? "").isEmpty || !(l.courseName ?? "").isEmpty else {
+                skipped.append("Hole places \(i + 1) could not be read."); continue
+            }
+            var places: [Layout.Place] = []
+            for h in l.holes.compactMap({ $0.decoded(FilePlace.self) }) where (1...18).contains(h.number) && !places.contains(where: { $0.number == h.number }) {
+                guard let tee = spot(h.tee), let green = spot(h.green), tee != green else { continue }
+                places.append(.init(number: h.number, tee: tee, green: green, bends: (h.bends ?? []).compactMap(spot)))
+            }
+            guard !places.isEmpty else { skipped.append("Hole places \(i + 1) could not be read."); continue }
+            layouts.append(Layout(courseID: l.course ?? "", courseName: l.courseName ?? "", credit: l.credit ?? "", holes: places))
+        }
         return Outcome(data: GolfData(courses: courses, rounds: rounds, handicaps: handicaps),
-                       courses: courses.count, rounds: rounds.count, handicaps: handicaps.count, skipped: skipped)
+                       courses: courses.count, rounds: rounds.count, handicaps: handicaps.count, layouts: layouts, skipped: skipped)
     }
 }
