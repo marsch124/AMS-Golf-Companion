@@ -264,6 +264,7 @@ struct HoleScreen: View {
                 Page(fills: true) {
                     if let problem = store.localProblem { NoticeCard(text: problem, alarm: true, id: "notice-local") }
                     if store.needsUpdate { NoticeCard(text: "This app needs an update. Your round is kept on this \(Device.word) and sent on after it.", id: "notice-update") }
+                    if !round.inProgress { NoticeCard(text: "This round was finished on another device." + (touched ? " What you typed for this hole is not saved yet." : ""), id: "notice-finished") }
                     let onCourse = course?.hole(hole.number)
                     HoleHeader(round: round, hole: hole, note: onCourse?.note ?? "", onNote: { writingNote = true })
                     HoleEntry(hole: hole, givesStrokes: round.givesStrokes, strokes: $strokes, putts: $putts, fairway: $fairway, pickedUp: $pickedUp)
@@ -276,7 +277,8 @@ struct HoleScreen: View {
                 .safeAreaInset(edge: .bottom) {
                     let last = round.holes.allSatisfy { $0.isPlayed || $0.number == number }
                     Button { next() } label: {
-                        Label(last ? "Finish round" : "Next hole", systemImage: last ? "flag.checkered" : "arrow.right")
+                        if round.inProgress { Label(last ? "Finish round" : "Next hole", systemImage: last ? "flag.checkered" : "arrow.right") }
+                        else { Text(touched ? "Save this hole" : "Show your round") }
                     }
                     .buttonStyle(MainButtonStyle(colour: Theme.play))
                     .frame(maxWidth: 640 - 2 * Theme.edge)
@@ -316,7 +318,9 @@ struct HoleScreen: View {
         }
         // Back from the card: show what is saved or kept for this hole (it may have been changed there).
         .onAppear {
-            if number == 0 { begin() } else if let round { show(number, in: round) }
+            // The hole kept on this device comes first: a tap on an open hole of the card has put another one there.
+            if number == 0 { begin() } else { showKept() }
+            leaveWhenOver()
             forPictures()
         }
         .onChange(of: strokes) { _, _ in keep() }
@@ -324,9 +328,17 @@ struct HoleScreen: View {
         .onChange(of: fairway) { _, _ in keep() }
         .onChange(of: pickedUp) { _, _ in keep() }
         // The hole was changed somewhere else (from the card, or on another device): show what is saved.
-        .onChange(of: round?.hole(number)?.at) { _, _ in if let round { show(number, in: round) } }
+        .onChange(of: round?.hole(number)?.at) { _, _ in showKept() }
+        // Finished on another device while this screen was open (or the app opened on it before iCloud had answered):
+        // "Your round" shows. Numbers typed here and not saved stay on the screen.
+        // (Asked again when a page or sheet over this screen closes.)
+        .onChange(of: round?.inProgress) { _, _ in leaveWhenOver() }
+        .onChange(of: store.sheetsOpen) { _, _ in leaveWhenOver() }
+        .onChange(of: big == nil) { _, _ in leaveWhenOver() }
+        .onChange(of: placing) { _, _ in leaveWhenOver() }
+        .onChange(of: nav.path) { _, _ in leaveWhenOver() }
         // − or + on the Lock Screen card changed the numbers kept for this hole: show them.
-        .onChange(of: store.outsideChange) { _, _ in if let round, number > 0 { show(number, in: round) } }
+        .onChange(of: store.outsideChange) { _, _ in showKept() }
     }
 
     /// Under the numbers: the hole's picture (a tap shows it bigger) — or, when the hole is not on the map yet, the
@@ -378,6 +390,17 @@ struct HoleScreen: View {
         }
     }
 
+    /// Shows the hole kept on this device — another one than before after a tap on an open hole of the card.
+    private func showKept() {
+        guard let round, number > 0 else { return }
+        if let d = store.draft, d.round == roundID, round.hole(d.hole) != nil { show(d.hole, in: round) }
+        else { show(number, in: round) }
+    }
+    private func leaveWhenOver() {
+        guard round?.inProgress == false, !touched, store.sheetsOpen == 0, big == nil, !placing, nav.path.last == .hole(roundID) else { return }
+        nav.replaceTop(with: .round(roundID))
+    }
+
     /// Opens on the hole that was being typed when the app was closed, else on the first hole not played yet.
     private func begin() {
         guard let round else { return }
@@ -413,6 +436,7 @@ struct HoleScreen: View {
         if touched, store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway, pickedUp: pickedUp) {
             shown = Shown(strokes: strokes, putts: putts, fairway: fairway, pickedUp: pickedUp)
             touched = false
+            store.playsHere(roundID)
         }
         nav.open(.card(roundID))
     }
@@ -429,6 +453,14 @@ struct HoleScreen: View {
     /// Not saved (the round is gone): the screen stays on this hole with its numbers.
     private func next() {
         guard ProcessInfo.processInfo.systemUptime - cameUp > HoleScreen.settle else { return }
+        // Finished on another device meanwhile: only what was typed here is saved, then "Your round" shows.
+        if round?.inProgress == false {
+            if touched { guard store.saveHole(round: roundID, hole: number, strokes: strokes, putts: putts, fairway: fairway, pickedUp: pickedUp) else { return } }
+            touched = false
+            nav.replaceTop(with: .round(roundID))
+            return
+        }
+        store.playsHere(roundID)
         // A hole already saved and not changed here is not saved a second time: a new time stamp would let this
         // screen win over a correction another device made a moment ago.
         let alreadySaved = !touched && round?.hole(number)?.isPlayed == true

@@ -1,0 +1,19 @@
+AMS Golf Companion 0.7 — iPhone and iPad
+
+Your four picks from the 0.6 form are in.
+
+1. OPENS ON THE HOLE
+Start a round, close the app, open it again: it opens on the hole you are playing. It does the same when you come back after a minute or more.
+
+2. ANY HOLE FROM THE CARD
+In a round, tap Card, then an open hole: that hole is played next. Try an 18-hole round that begins on hole 10. A played hole still opens to be changed.
+
+3. READY FOR THE ROUND
+On the first screen, tap "Ready for the round?". It lists what is missing: handicap, metres to the green, and each course. Do this at home before you play, and switch on "Show my distance" there.
+
+4. YESTERDAY'S ROUND
+Leave a round unfinished. The next day the first screen offers "Finish this round". It asks first.
+
+Please tell me: does the app open where you expect it on the course? Is anything missing on the Ready page?
+
+The satellite picture still needs internet. Scoring and the metres do not.

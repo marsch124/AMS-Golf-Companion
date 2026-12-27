@@ -13,6 +13,18 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.7", date: "27 Dec 2026", new: [
+            "While a round is on, the app opens straight on the hole you are playing, on the iPhone or iPad you score on. Before, it opened on the first screen and you tapped \"Go on with your round\". It does so when it starts, and when you come back after a minute or more. The way back leads to the first screen.",
+            "Go to any hole: on the card of a round you are playing, tap an open hole and it is played next. So you can begin an 18-hole round on hole 10, or go back to a hole you left out. After hole 18 the app goes on with hole 1. A played hole still opens to be changed.",
+            "\"Ready for the round?\" on the first screen: one page that says, at home, what is still missing before you play. It looks at your handicap, the metres to the green, and each course: pars, indexes, course rating and slope, and holes that are not on the map. Each line has a button that takes you to the place to put it right.",
+            "The metres to the green can be switched on there, so the iPhone asks for your position at home and not on the first tee.",
+            "A round you forgot to finish: from the next day on, the first screen says \"Not finished: your round of …\" with the button \"Finish this round\". It asks first. You can also go on with it. A round without any score can be removed there.",
+        ], changed: [
+            "On the card of a round you are playing, a tap on an open hole goes to that hole. Before, it opened the page \"Change hole\".",
+            "The hole to play next is the first open one after the hole saved last. Before, it was always the first open hole of the round, so a round begun on hole 10 pointed back to hole 1 on another device.",
+        ], fixed: [
+            "When a round was finished on another device, the hole screen stayed open here. It now shows \"Your round\", unless you typed something that is not saved yet.",
+        ]),
         ChangeEntry(version: "0.6", date: "26 Dec 2026", new: [
             "A round can be played on a device that still needs an update. Before, once a newer version of the app had saved your data on another device, this one saved nothing: no scoring. Now the round is kept on this device, and it is joined with the rest after the update. Courses and the handicap still wait for the update.",
             "A score saved by mistake can be taken away: on the card, tap the hole, then \"Not played: take the score away\". It asks first. The hole counts as not played again, on all your devices.",

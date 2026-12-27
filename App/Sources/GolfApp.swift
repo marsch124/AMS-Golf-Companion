@@ -78,6 +78,7 @@ enum Route: Hashable {
     case courses, course(String)
     case settings, guide, whatsNew, copies
     case rules, rule(String)
+    case ready
 }
 
 /// Where the app is: the pages on top of the first screen.
@@ -100,6 +101,9 @@ struct RootView: View {
     @EnvironmentObject private var nav: Nav
     @Environment(\.scenePhase) private var phase
     @State private var opened = false
+    /// The app was started, or was away for a while, and has not yet looked whether a round is being played.
+    @State private var arriving = true
+    @State private var leftAt: Date?
 
     var body: some View {
         NavigationStack(path: $nav.path) {
@@ -117,23 +121,34 @@ struct RootView: View {
                     case .copies: SafetyCopiesScreen()
                     case .rules: RulesHelpScreen()
                     case .rule(let id): RuleScreen(id: id)
+                    case .ready: ReadyScreen()
                     }
                 }
         }
         .tint(Theme.play)
         .notSavedAlert(onSheet: false)
         .modifier(OpensFromLockCard())
-        .onAppear { store.firstScreenShown(); openForPictures() }
+        .onAppear { store.firstScreenShown(); openForPictures(); openOnTheHole(); if phase == .active { arriving = false } }
         .onChange(of: phase) { _, new in
-            if new == .active { store.cameToFront() }
+            if new == .active { store.cameToFront(); openOnTheHole(); arriving = false }
             else {
                 store.flush()
-                if new == .background { store.wentToBack() }
+                if new == .background { store.wentToBack(); leftAt = leftAt ?? Date() }
             }
         }
     }
 
-    /// `-open hole|card|round|old|courses|course|settings|guide|whatsnew|copies|rules|rule`: opens on that page (pictures and screen tests).
+    /// While a round is on, the app opens straight on its hole (since 0.7): at a start, and back from a minute or more
+    /// away — only from the first screen, never over a page or a sheet that is open. Back leads to the first screen.
+    private func openOnTheHole() {
+        let away = leftAt.map { abs($0.timeIntervalSinceNow) > 60 } ?? false
+        leftAt = nil
+        guard arriving || away else { return }
+        guard nav.path.isEmpty, store.sheetsOpen == 0, let round = store.roundToOpenOn else { return }
+        nav.path = [.hole(round.id)]
+    }
+
+    /// `-open hole|card|round|old|courses|course|settings|guide|whatsnew|copies|rules|rule|ready`: opens on that page (pictures and screen tests).
     /// `-open rule -rule <id>` opens that situation of Rules help (without `-rule`: water).
     private func openForPictures() {
         guard !opened else { return }
@@ -154,6 +169,7 @@ struct RootView: View {
         case "guide": nav.path = [.settings, .guide]
         case "whatsnew": nav.path = [.settings, .whatsNew]
         case "copies": nav.path = [.settings, .copies]
+        case "ready": nav.path = [.ready]
         case "rules": nav.path = [.rules]
         case "rule": nav.path = [.rules, .rule(LaunchArg.value("-rule") ?? "water")]
         default: break

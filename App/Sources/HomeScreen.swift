@@ -10,11 +10,16 @@ struct HomeScreen: View {
     @State private var starting = false
     @State private var typingHandicap = false
     @State private var addingCourse = false
+    @State private var finishing = false
+    @State private var removing = false
+    /// Read in `body`: back in front after midnight, the page is drawn again and knows the new day.
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         Page {
             notices
-            if let playing = store.roundInProgress { goOn(playing) } else { start }
+            let _ = phase
+            if let playing = store.roundInProgress { if playing.isLeftOver() { leftOver(playing) } else { goOn(playing) } } else { start }
             handicapRow
             // Three of equal size side by side; with larger text, as soon as the longest word no longer fits in
             // its third, one under the other — never cut off.
@@ -113,6 +118,11 @@ struct HomeScreen: View {
                     Button { starting = true } label: { Label("Start a round", systemImage: "flag.fill") }
                         .buttonStyle(MainButtonStyle(colour: Theme.play)).accessibilityIdentifier("home-start")
                 }
+                if !store.data.liveCourses.isEmpty {
+                    Button { nav.open(.ready) } label: { Label("Ready for the round?", systemImage: "list.clipboard.fill").padding(.horizontal, 8) }
+                        .buttonStyle(TintButtonStyle(colour: Theme.play, height: 28)).fixedSize()
+                        .accessibilityIdentifier("home-ready")
+                }
             }
         }
     }
@@ -135,6 +145,44 @@ struct HomeScreen: View {
             }
         }
         .screenID("home-in-progress")
+    }
+
+    /// A round from a day before today that was never finished (since 0.7): finished here with one tap and a
+    /// question, or played on. One without any score can only be taken away: there is nothing to finish.
+    private func leftOver(_ r: Round) -> some View {
+        let scored = r.holesPlayed > 0 || store.typedNotSaved(in: r.id) != nil
+        return Card(wash: Theme.play) {
+            VStack(alignment: .leading, spacing: Theme.gap) {
+                HStack(spacing: 8) {
+                    IconBadge(symbol: "figure.golf", colour: Theme.play, size: 40)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Not finished: your round of \(niceDay(r.day))").font(.headline).fixedSize(horizontal: false, vertical: true)
+                        Text("\(r.courseName) · \(r.teeName) · \(count(r.holesPlanned, "hole"))").font(.subheadline).foregroundStyle(.secondary)
+                        Text(r.runningLine ?? "No hole played yet.").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                if scored {
+                    Button { finishing = true } label: { Label("Finish this round", systemImage: "flag.checkered") }
+                        .buttonStyle(MainButtonStyle(colour: Theme.play)).accessibilityIdentifier("home-finish")
+                } else {
+                    Button { removing = true } label: { Label("Remove this round", systemImage: "trash") }
+                        .buttonStyle(MainButtonStyle(colour: Theme.play)).accessibilityIdentifier("home-remove")
+                }
+                Button { nav.open(.hole(r.id)) } label: {
+                    Label(store.holeInPlay(r).map { "Go on with hole \($0)" } ?? "Go on with it", systemImage: "flag.fill").padding(.horizontal, 8)
+                }
+                .buttonStyle(TintButtonStyle(colour: Theme.play, height: 28)).fixedSize().accessibilityIdentifier("home-go-on")
+            }
+        }
+        .screenID("home-left-over")
+        .confirmationDialog(store.finishQuestion(r), isPresented: $finishing, titleVisibility: .visible) {
+            Button("Finish round") { if store.finishRound(r.id) { nav.path = [.round(r.id)] } }
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Remove this round? It is removed on all your devices, also scores another device has not sent yet.", isPresented: $removing, titleVisibility: .visible) {
+            Button("Remove round", role: .destructive) { store.removeRound(r.id) }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 
     // MARK: Handicap

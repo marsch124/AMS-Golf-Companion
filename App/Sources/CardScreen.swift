@@ -18,7 +18,7 @@ struct CardTable: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(label(h))
-                .accessibilityHint("Changes this hole")
+                .accessibilityHint(round.inProgress && !h.isPlayed ? "Goes to this hole" : "Changes this hole")
                 .accessibilityIdentifier("card-hole-\(h.number)")
                 Divider().padding(.leading, 8)
                 if round.holes.count == 18, h.number == 9 || h.number == 18 {
@@ -114,9 +114,16 @@ struct CardScreen: View {
                             }
                         }
                     }
-                    Text("Tap a hole to change it.").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.card, scheme))
+                    Text(round.inProgress && round.nextHole != nil ? "Tap an open hole to play it next, a played one to change it." : "Tap a hole to change it.").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink(Theme.card, scheme))
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.leading, 4).accessibilityIdentifier("card-hint")
-                    CardTable(round: round) { editing = $0 }
+                    CardTable(round: round) { h in
+                        // An open hole of the round being played: the hole screen goes there (begin on hole 10, or
+                        // back to one that was left out). A played one is changed here.
+                        if round.inProgress, !h.isPlayed {
+                            if store.goTo(hole: h.number, round: roundID) { nav.path = [.hole(roundID)] }
+                        } else { editing = h }
+                    }
                     if round.inProgress {
                         // Back to the hole screen, which stays on its hole: the button names that hole.
                         Button { nav.path = [.hole(roundID)] } label: {
@@ -134,7 +141,7 @@ struct CardScreen: View {
                             .accessibilityIdentifier("card-remove")
                     }
                 }
-                .confirmationDialog(finishQuestion(round), isPresented: $confirmFinish, titleVisibility: .visible) {
+                .confirmationDialog(store.finishQuestion(round), isPresented: $confirmFinish, titleVisibility: .visible) {
                     Button("Finish round") {
                         if store.finishRound(roundID) { nav.path = [.round(roundID)] }
                     }
@@ -160,17 +167,5 @@ struct CardScreen: View {
             opened = true
             editing = store.data.round(roundID)?.holes.first
         }
-    }
-
-    private func finishQuestion(_ r: Round) -> String {
-        var open = r.holes.count - r.holesPlayed
-        // Numbers typed for the hole in play and not saved yet (they can come from the Lock Screen card) are saved
-        // by Finish: the question names that hole and does not count it as "not played".
-        var first = ""
-        if let t = store.typedNotSaved(in: r.id) {
-            if !t.played { open -= 1 }
-            first = t.pickedUp ? " Hole \(t.hole) is saved first, as picked up." : " Hole \(t.hole) is saved first, with \(count(t.strokes, "stroke"))."
-        }
-        return (open > 0 ? "Finish with \(count(open, "hole")) not played? You can still type them later from the card." : "Finish this round?") + first
     }
 }

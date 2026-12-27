@@ -365,8 +365,12 @@ public struct Round: Record, Sendable {
         guard holesPlayed > 0, let points else { return nil }
         return Verdict.against(points: points, holes: holesPlayed)
     }
-    /// The first hole not played yet, in playing order; nil when every hole is.
-    public var nextHole: RoundHole? { holes.first { !$0.isPlayed } }
+    /// The hole to play next: the first open one after the hole saved last — a round can begin on hole 10 — else
+    /// the first open one; nil when every hole is played.
+    public var nextHole: RoundHole? {
+        let last = holes.indices.filter { holes[$0].isPlayed && holes[$0].at != nil }.max { (holes[$0].at!, $0) < (holes[$1].at!, $1) }
+        return last.flatMap { holes[($0 + 1)...].first { !$0.isPlayed } } ?? holes.first { !$0.isPlayed }
+    }
     public func hole(_ number: Int) -> RoundHole? { holes.first { $0.number == number } }
     public var whyNoStrokes: NoStrokes? { NoStrokes(rawValue: noStrokes) }
 

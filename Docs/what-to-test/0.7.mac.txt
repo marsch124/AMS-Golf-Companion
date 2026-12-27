@@ -1,0 +1,7 @@
+AMS Golf Companion 0.7 — Mac
+
+1. First screen: "Ready for the round?" lists what your handicap and each course still lack, with a button to put it right.
+2. A round left unfinished from an earlier day can be finished on the first screen. It asks first.
+3. On the card of a round being played, a tap on an open hole goes to that hole. A played hole still opens to be changed.
+
+Opening straight on the hole is for the device you score on, so the Mac opens on the first screen as before.

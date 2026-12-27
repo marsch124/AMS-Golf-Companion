@@ -214,6 +214,8 @@ final class Store: ObservableObject {
                 }
             }
             if args.contains("-oldHandicap") { for i in data.handicaps.indices { data.handicaps[i].day = Day.adding(data.handicaps[i].day, days: -90) ?? data.handicaps[i].day } }
+            // The round in progress was forgotten yesterday.
+            if args.contains("-oldRound") { for i in data.rounds.indices where data.rounds[i].inProgress { data.rounds[i].day = Day.adding(data.rounds[i].day, days: -1) ?? data.rounds[i].day } }
             if args.contains("-broughtIn") { broughtInNote = "3 courses, 7 rounds and 1 handicap value came in from your notes." }
         } else if !isTestRun {
             broughtInNote = d.string(forKey: Store.broughtInKey)
@@ -823,6 +825,7 @@ final class Store: ObservableObject {
         }
         data.rounds.append(round)
         if needsUpdate { waitingRounds.insert(round.id) }
+        playsHere(round.id)
         saveNow()
         return round
     }
@@ -931,6 +934,42 @@ final class Store: ObservableObject {
     func holeInPlay(_ r: Round) -> Int? {
         if let d = draft, d.round == r.id, let h = r.hole(d.hole) { return h.number }
         return r.nextHole?.number
+    }
+    /// A tap on an open hole of the card: the hole screen goes there. Numbers typed for the hole it leaves and not
+    /// saved yet are saved first (they can come from the Lock Screen card), as "Card" and "Finish" do.
+    @discardableResult
+    func goTo(hole: Int, round id: String) -> Bool {
+        if let t = typedNotSaved(in: id), t.hole != hole {
+            _ = saveHole(round: id, hole: t.hole, strokes: t.strokes, putts: t.putts, fairway: t.fairway, pickedUp: t.pickedUp)
+        }
+        guard let round = data.round(id), round.inProgress else { return false }
+        // Numbers already typed for this very hole stay.
+        if let d = draft, d.round == id, d.hole == hole { return true }
+        guard let s = Store.savedOrStart(hole: hole, in: round) else { return false }
+        keepDraft(Draft(round: id, hole: hole, strokes: s.strokes, putts: s.putts, fairway: s.fairway, touched: false, pickedUp: s.pickedUp))
+        return true
+    }
+    /// This device is the one the round is scored on: it was started here, or a hole was saved on its hole screen.
+    /// Only looking at a round (on the Mac at home) does not count.
+    func playsHere(_ id: String) { if defaults.string(forKey: Store.playsHereKey) != id { defaults.set(id, forKey: Store.playsHereKey) } }
+    private static let playsHereKey = "playsHere"
+    /// The round the app opens on: played today, and scored on THIS device. Another one opens on the first screen.
+    var roundToOpenOn: Round? {
+        guard let r = roundInProgress, r.isPlayedToday() else { return nil }
+        let typedHere = draft.map { $0.round == r.id && $0.touched } ?? false
+        return typedHere || defaults.string(forKey: Store.playsHereKey) == r.id ? r : nil
+    }
+    /// The question before a round is finished, on the card and on the first screen.
+    func finishQuestion(_ r: Round) -> String {
+        var open = r.holes.count - r.holesPlayed
+        // Numbers typed for the hole in play and not saved yet (they can come from the Lock Screen card) are saved
+        // by Finish: the question names that hole and does not count it as "not played".
+        var first = ""
+        if let t = typedNotSaved(in: r.id) {
+            if !t.played { open -= 1 }
+            first = t.pickedUp ? " Hole \(t.hole) is saved first, as picked up." : " Hole \(t.hole) is saved first, with \(count(t.strokes, "stroke"))."
+        }
+        return (open > 0 ? "Finish with \(count(open, "hole")) not played? You can still type them later from the card." : "Finish this round?") + first
     }
     /// Why a round has no strokes — as things are NOW, not as they were when it started: after the handicap is
     /// typed, a round that still lacks its tee's rating must not go on saying "No handicap typed yet".

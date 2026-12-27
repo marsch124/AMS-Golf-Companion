@@ -352,6 +352,41 @@ final class GolfUITests: XCTestCase {
         XCTAssertTrue(waits { self.el(app, "card-hole-1").label.contains("not played") }, "hole 1 counts as not played")
     }
 
+    /// 0.7: an open hole on the card is played next (begin on hole 10); Ready for the round names what is missing;
+    /// a round forgotten yesterday is finished from the first screen.
+    func testAnyHoleReadyAndYesterdaysRound() {
+        var app = launch(["-noPlaces", "-noHandicap"])
+        XCTAssertTrue(el(app, "home-ready").waitForExistence(timeout: 20))
+        el(app, "home-ready").tap()
+        XCTAssertTrue(el(app, "ready-handicap-fix").waitForExistence(timeout: 5))
+        XCTAssertTrue(el(app, "ready-course-course-birch-fix").exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(el(app, "home-start").waitForExistence(timeout: 5))
+        el(app, "home-start").tap()
+        XCTAssertTrue(el(app, "start-part-all18").waitForExistence(timeout: 5))
+        el(app, "start-part-all18").tap()
+        el(app, "start-go").tap()
+        XCTAssertTrue(app.navigationBars["Hole 1"].waitForExistence(timeout: 5))
+        el(app, "hole-card").tap()
+        XCTAssertTrue(el(app, "card-hole-10").waitForExistence(timeout: 5))
+        el(app, "card-hole-10").tap()
+        XCTAssertTrue(app.navigationBars["Hole 10"].waitForExistence(timeout: 5), "the open hole is played next")
+        sleep(1)
+        el(app, "hole-next").tap()
+        XCTAssertTrue(app.navigationBars["Hole 11"].waitForExistence(timeout: 5))
+        app.terminate()
+
+        app = XCUIApplication()
+        app.launchArguments = ["-demo", "-oldRound"]
+        app.launch()
+        XCTAssertTrue(el(app, "home-finish").waitForExistence(timeout: 20))
+        el(app, "home-finish").tap()
+        let finish = app.buttons["Finish round"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        finish.tap()
+        XCTAssertTrue(el(app, "round-strokes").waitForExistence(timeout: 5))
+    }
+
     private func realStart() throws {
         let app = XCUIApplication()
         app.launchArguments = []
@@ -380,9 +415,8 @@ final class GolfUITests: XCTestCase {
         // Stopped in the middle of hole 2, without "Next hole".
         app.terminate()
         app.launch()
-        XCTAssertTrue(el(app, "home-go-on").waitForExistence(timeout: 30), "the round in progress is still there")
-        el(app, "home-go-on").tap()
-        XCTAssertTrue(el(app, "hole-running").waitForExistence(timeout: 5))
+        // Since 0.7 the app opens straight on the hole while a round is on.
+        XCTAssertTrue(el(app, "hole-running").waitForExistence(timeout: 30), "the app opens on the hole being played")
         XCTAssertEqual(el(app, "hole-strokes").label, "6 strokes", "the strokes counted on the hole in play are kept")
         XCTAssertTrue(el(app, "hole-running").label.contains("5 strokes"), "hole 1 was saved: \(el(app, "hole-running").label)")
 

@@ -88,6 +88,8 @@ From top to bottom:
   button **Go on with your round — hole N**. Only one round can be in progress.
   The hole named is the hole the hole screen is on (kept on this device), else the first hole not played yet —
   the same hole the tap opens.
+  Since 0.7 a round from a day before today shows **Not finished: your round of …** instead (section 28), and
+  under Start a round stands **Ready for the round?** (section 28).
   With no course at all: **Add a course**, which opens the course editor at once. With a course typed half-way
   (a par or a tee still missing): **Finish your course**, which opens the list of courses, so it is finished and
   not typed a second time.
@@ -156,13 +158,15 @@ the background, also later when there was no internet on the course.
 
 - Header: course, day, tee, holes, "You get N strokes on this round" ("You get 0 strokes…" when the handicap
   works out at zero: points are still counted) or "No strokes on this round, so no points".
-- "Tap a hole to change it."
+- "Tap a hole to change it." While a round is being played (0.7): "Tap an open hole to play it next, a played one
+  to change it."
 - A table: Hole · Par · Strokes · Points · Putts. Holes not played show "–". A hole that was picked up says
   **picked up** under its number, shows the strokes it counts as, 0 points, and "–" for putts (0.3). On 18 holes an **Out** row after hole 9
   and an **In** row after hole 18; always a **Total** row. While some holes of a row are still open, the row shows
   the par of the holes played so far beside the strokes of those holes (like beside like) and says **so far** under
   its name (on a round finished early: "7 holes"); with every hole played — or none — the full par.
-- A tap on a hole opens "Change hole N": the same strokes, putts and fairway as on the hole screen, with **Cancel**
+- A tap on a hole (since 0.7, in a round being played: on a **played** hole; an open one is gone to, section 28)
+  opens "Change hole N": the same strokes, putts and fairway as on the hole screen, with **Cancel**
   and **Save**. This works for finished rounds too.
 - For the round in progress: **Go on with hole N** (N is the hole the hole screen is on), **Finish the round now**
   (after the first hole; asks first; holes not played can still be typed later from the card; since 0.3 it first
@@ -396,8 +400,8 @@ The version line reads "AMS Golf Companion 0.4 (5)".
 ## 14. For tests and pictures
 
 Launch arguments: `-demo` (invented data in a temporary folder, never iCloud), `-uiTesting` (empty), `-empty`,
-`-noRound`, `-noHandicap`, `-oldHandicap`, `-broughtIn`, `-look dark|light`, `-open hole|card|round|round18|old|
-courses|course|settings|guide|whatsnew|copies|rules|rule` (`rule` opens "Water and penalty areas"; `-rule <id>` another one), `-sheet start|handicap|editor|note|edit`, `-testHome <name>`. Since 0.3: `-here 0.55` (stands the
+`-noRound`, `-oldRound` (0.7: the round in progress is from yesterday), `-noHandicap`, `-oldHandicap`, `-broughtIn`, `-look dark|light`, `-open hole|card|round|round18|old|
+courses|course|settings|guide|whatsnew|copies|rules|rule|ready` (`rule` opens "Water and penalty areas"; `-rule <id>` another one), `-sheet start|handicap|editor|note|edit`, `-testHome <name>`. Since 0.3: `-here 0.55` (stands the
 player that far along the way from tee to green: the distance line and the blue dot without a real position),
 `-picked` (the hole screen opens with "Picked up" chosen), `-noPlaces` (the invented courses have no hole on the map), `-sheet bigmap|holenote|placeholes` on the hole screen,
 `-sheet place` on a course page, `-readCard sample` (the course editor opens with an invented reading of a card),
@@ -969,3 +973,41 @@ A whole round was gone through for what can go wrong. What changed:
 
 Rules: `DataGuard.waitingRounds` / `takingIn`, `GreenDistance.isNews`; tests `HardeningTests`. Screen tests:
 `testARoundIsPlayedWhileTheAppNeedsAnUpdate`, `testWrongTapsDoNoHarm`.
+
+## 28. Open on the hole, any hole, ready for the round, a round left over (new in 0.7)
+
+**The app opens on the hole.** When the app starts, or comes back after 60 seconds or more in the background, it goes
+straight to the hole screen if a round of **today** is in progress and is scored on **this** device (it was
+started here, a hole was saved on the hole screen here, or strokes typed here wait to be saved). Another device, such as a Mac at home, opens on the first screen as
+always. It never happens over an open page or sheet: only from the first screen. Back leads to the first screen.
+`Store.roundToOpenOn`, `RootView.openOnTheHole`. When the round turns out to be finished on another device, the hole
+screen gives way to Your round — unless numbers typed here are not saved yet: those stay on
+the screen, a line says that the round is finished, and the button reads **Save this hole**. A round played past
+midnight counts as left over from then on (limit).
+
+**Any hole from the card.** In a round being played, a tap on an open hole ("–") opens the hole screen on it; a tap
+on a played hole opens "Change hole N" as before. In a finished round every tap changes the hole. Numbers typed for
+the hole that is left and not saved yet are saved first (`Store.goTo`). "Next hole" then takes the next open hole
+after it, and after the last one the first open hole: a round begun on hole 10 runs 10–18, then 1–9. Where no hole is
+kept on the device, the hole to play next is the first open one after the hole **saved last** (`Round.nextHole`).
+
+**Ready for the round** (page, green; button on the first screen while no round is on and a course exists). It lists
+only what is missing; a row with nothing missing says so.
+
+- Handicap: none typed, or read more than 30 days ago → **Type it** opens the handicap sheet.
+- Metres to the green (iPhone and iPad): switched off → **Show my distance**, and the device asks for the position
+  here, at home; not allowed, or only roughly → **Settings** opens the device's settings of the app.
+- Each course, the one played last on top: what stops a round there (no tee, a par missing), missing or doubled
+  indexes, tees without course rating and slope, holes not on the map → **Open** opens the course.
+- A line when the app needs an update, and one that the satellite picture needs internet.
+
+It does not look at the internet, the battery, or whether a course's numbers are right. No tick is used: a tick means
+"fairway hit" in this app.
+
+**A round left over.** A round in progress from a day before today shows on the first screen as **Not finished: your
+round of 26 Dec 2026** with **Finish this round** (the same question as on the card: holes not played, a hole saved
+first) and **Go on with hole N**. Without any score it has **Remove this round** in place of Finish. It keeps the day
+it was played. The app does not open on the hole of such a round.
+
+Rules: `ReadyCheck.swift`, `Round.nextHole`; tests `ReadyCheckTests`. Screen tests:
+`testAnyHoleReadyAndYesterdaysRound`, `testRealStartARoundSurvivesStoppingTheApp`.
