@@ -13,6 +13,10 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.7.1", date: "31 Dec 2026", new: [
+            "Golf Companion has its own address, amsgolf://. AMS Walk Through opens it as a step, and a Shortcut can too.",
+            "The app opens as you left it, or on the hole while a round is on. Nothing you typed is lost.",
+        ], changed: [], fixed: []),
         ChangeEntry(version: "0.7", date: "27 Dec 2026", new: [
             "While a round is on, the app opens straight on the hole you are playing, on the iPhone or iPad you score on. Before, it opened on the first screen and you tapped \"Go on with your round\". It does so when it starts, and when you come back after a minute or more. The way back leads to the first screen.",
             "Go to any hole: on the card of a round you are playing, tap an open hole and it is played next. So you can begin an 18-hole round on hole 10, or go back to a hole you left out. After hole 18 the app goes on with hole 1. A played hole still opens to be changed.",

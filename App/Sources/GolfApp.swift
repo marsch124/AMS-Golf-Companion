@@ -16,6 +16,9 @@ struct GolfApp: App {
                 .environmentObject(store).environmentObject(nav)
                 .modifier(TestLook())
                 #if os(macOS)
+                // An address comes to the window that is there; without this the Mac opens a second one.
+                .onOpenURL { _ in }
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .frame(minWidth: 420, minHeight: 560)
                 #endif
         }

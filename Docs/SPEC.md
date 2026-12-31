@@ -1,6 +1,6 @@
 # AMS Golf Companion — written specification
 
-Version 0.5 (6) · 26 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
+Version 0.7.1 (9) · 31 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
 The truth is the code; this document says in words what the code does. All examples are invented.
 
 ## 1. What the app is
@@ -1011,3 +1011,8 @@ it was played. The app does not open on the hole of such a round.
 
 Rules: `ReadyCheck.swift`, `Round.nextHole`; tests `ReadyCheckTests`. Screen tests:
 `testAnyHoleReadyAndYesterdaysRound`, `testRealStartARoundSurvivesStoppingTheApp`.
+
+## Its own address (new in 0.7.1, 31 Dec 2026)
+- `amsgolf://` opens the app on iPhone, iPad and Mac (CFBundleURLTypes). AMS Walk Through uses it for its step.
+- The app comes up as it was left: the address itself opens or closes no page and changes no data. While a round is on, the rule of section 28 still opens the hole. Anything unknown after the address is ignored.
+- On the Mac the address comes to the main window; no second window opens.
