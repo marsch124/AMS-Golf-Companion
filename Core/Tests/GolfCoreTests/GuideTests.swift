@@ -31,6 +31,7 @@ final class GuideTests: XCTestCase {
 
     func testWhatsNewNamesThisVersion() {
         XCTAssertEqual(ChangeLog.newest.version, Guide.appVersion)
-        XCTAssertFalse(ChangeLog.newest.new.isEmpty)
+        let newest = ChangeLog.newest
+        XCTAssertFalse((newest.new + newest.changed + newest.fixed).isEmpty)   // a repair has nothing new
     }
 }

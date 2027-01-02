@@ -1,6 +1,6 @@
 # AMS Golf Companion — written specification
 
-Version 0.7.1 (9) · 31 Dec 2026 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
+Version 0.7.2 (10) · 2 Jan 2027 · iPhone, iPad and Mac (one app, iOS 26 / macOS 26 or later).
 The truth is the code; this document says in words what the code does. All examples are invented.
 
 ## 1. What the app is
@@ -1016,3 +1016,7 @@ Rules: `ReadyCheck.swift`, `Round.nextHole`; tests `ReadyCheckTests`. Screen tes
 - `amsgolf://` opens the app on iPhone, iPad and Mac (CFBundleURLTypes). AMS Walk Through uses it for its step.
 - The app comes up as it was left: the address itself opens or closes no page and changes no data. While a round is on, the rule of section 28 still opens the hole. Anything unknown after the address is ignored.
 - On the Mac the address comes to the main window; no second window opens.
+
+## 0.7.2 (build 10), 2 Jan 2027: repairs
+
+- Found by reading the code, never seen happening. `Store.load()`, no file found, this device holds records, 45 seconds without iCloud's list: the store goes on, but the first write waits (`startedEmpty`) until iCloud has listed its folder or the file turns up. The device's own copy is written as always; it looks again every 20 seconds. "No file" counts only 30 seconds after iCloud's first empty answer, because a new device's first list is often empty; a file that iCloud lists but has not brought yet holds the write too. "Start without waiting" goes the same way.

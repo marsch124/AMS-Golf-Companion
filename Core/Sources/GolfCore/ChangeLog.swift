@@ -13,6 +13,9 @@ public struct ChangeEntry: Sendable, Equatable, Identifiable {
 
 public enum ChangeLog {
     public static let entries: [ChangeEntry] = [
+        ChangeEntry(version: "0.7.2", date: "2 Jan 2027", new: [], changed: [], fixed: [
+            "On a new device with a slow start of iCloud, the app now waits for iCloud's answer before it saves there. Before: after 45 seconds it could make a second data file beside the real one, and what stood in it could be missed. Your change is always kept on the device itself meanwhile.",
+        ]),
         ChangeEntry(version: "0.7.1", date: "31 Dec 2026", new: [
             "Golf Companion has its own address, amsgolf://. AMS Walk Through opens it as a step, and a Shortcut can too.",
             "The app opens as you left it, or on the hole while a round is on. Nothing you typed is lost.",
